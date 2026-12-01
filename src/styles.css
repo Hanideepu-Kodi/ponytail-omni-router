@@ -161,22 +161,41 @@ button:disabled {
   padding: 8px 0 0;
 }
 
+.character-rig {
+  aspect-ratio: 2 / 3;
+  height: 215%;
+  position: relative;
+  transform-origin: 50% 22%;
+}
+
 .character {
   display: block;
   filter: drop-shadow(0 12px 22px rgb(25 3 8 / 0.32));
-  height: 215%;
-  max-width: none;
-  transform-origin: 50% 22%;
-  width: auto;
+  height: 100%;
+  width: 100%;
 }
 
-.state-idle .character,
-.state-offline .character {
+.character-mouth {
+  /* shortcut: reuse registered mouth pixels until the viseme atlas is production-ready. */
+  clip-path: inset(10.55% 47.05% 87.85% 47.05%);
+  filter: none;
+  inset: 0;
+  opacity: 0;
+  position: absolute;
+  transform-origin: 50% 11.55%;
+}
+
+.state-idle .character-rig,
+.state-offline .character-rig {
   animation: breathe 3.6s ease-in-out infinite;
 }
 
-.state-thinking .character {
+.state-thinking .character-rig {
   animation: think 3.2s ease-in-out infinite;
+}
+
+.state-speaking .character-mouth {
+  animation: mouth-talk 180ms ease-in-out infinite;
 }
 
 .state-error .character,
@@ -361,8 +380,14 @@ textarea::placeholder {
   50% { transform: rotate(-1deg) translateY(-0.3%); }
 }
 
+@keyframes mouth-talk {
+  0%, 100% { opacity: 1; transform: scaleY(1); }
+  45% { opacity: 1; transform: scaleY(1.055); }
+  72% { opacity: 1; transform: scaleY(0.985); }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .character {
+  .character-rig {
     animation: none !important;
   }
 }

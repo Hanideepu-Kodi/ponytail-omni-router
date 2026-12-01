@@ -6,7 +6,7 @@ import {
   SpeakerHigh,
   WarningCircle,
 } from "@phosphor-icons/react";
-import { toSpeechText } from "./speech";
+import { splitSpeechText, takeCompleteSentence, toSpeechText } from "./speech";
 
 type AgentState =
   | "idle"
@@ -40,6 +40,14 @@ export default function App() {
   const [error, setError] = useState("");
   const workerRef = useRef<Worker | undefined>(undefined);
   const audioContextRef = useRef<AudioContext | undefined>(undefined);
+  const configRef = useRef<AppConfig | undefined>(undefined);
+  const voiceReadyRef = useRef(false);
+  const pendingSpeechRef = useRef<string[]>([]);
+  const speechBufferRef = useRef("");
+  const pendingSynthesisRef = useRef(0);
+  const activeAudioRef = useRef(0);
+  const nextAudioTimeRef = useRef(0);
+  const requestActiveRef = useRef(false);
 
   useEffect(() => {
     const loadConfig = window.desktop?.getConfig ?? (() => Promise.resolve({
@@ -49,15 +57,52 @@ export default function App() {
     }));
 
     loadConfig().then((next) => {
+      configRef.current = next;
       setConfig(next);
       setAgentState(next.configured ? "idle" : "offline");
     });
+    loadVoice();
 
     return () => {
       workerRef.current?.terminate();
       audioContextRef.current?.close();
+      workerRef.current = undefined;
+      audioContextRef.current = undefined;
+      voiceReadyRef.current = false;
     };
   }, []);
+
+  function ensureAudioContext() {
+    const context = audioContextRef.current ?? new AudioContext();
+    audioContextRef.current = context;
+    return context;
+  }
+
+  function settleAgentState() {
+    if (
+      requestActiveRef.current
+      || pendingSpeechRef.current.length
+      || pendingSynthesisRef.current
+      || activeAudioRef.current
+    ) return;
+    setAgentState(configRef.current?.configured ? "idle" : "offline");
+  }
+
+  function queueSpeech(text: string) {
+    const speechText = toSpeechText(text);
+    if (!speechText) return;
+    if (!voiceReadyRef.current) {
+      pendingSpeechRef.current.push(speechText);
+      return;
+    }
+    pendingSynthesisRef.current += 1;
+    getWorker().postMessage({ type: "synthesize", text: speechText });
+  }
+
+  function flushPendingSpeech() {
+    const pending = pendingSpeechRef.current.splice(0);
+    pending.forEach(queueSpeech);
+  }
 
   function getWorker() {
     if (workerRef.current) return workerRef.current;
@@ -83,21 +128,26 @@ export default function App() {
         return;
       }
       if (event.data.type === "ready") {
+        voiceReadyRef.current = true;
         setVoiceStatus("ready");
         setVoiceProgress(100);
         setVoiceDetail("");
         setError("");
+        flushPendingSpeech();
+        settleAgentState();
         return;
       }
       if (event.data.type === "error") {
+        voiceReadyRef.current = false;
+        pendingSynthesisRef.current = 0;
         setVoiceStatus("error");
         setError(event.data.message);
         setAgentState("error");
         return;
       }
 
-      const context = audioContextRef.current ?? new AudioContext();
-      audioContextRef.current = context;
+      pendingSynthesisRef.current = Math.max(0, pendingSynthesisRef.current - 1);
+      const context = ensureAudioContext();
       if (context.state === "suspended") await context.resume();
 
       const values = new Float32Array(event.data.samples);
@@ -106,15 +156,23 @@ export default function App() {
       const source = context.createBufferSource();
       source.buffer = buffer;
       source.connect(context.destination);
-      source.onended = () => setAgentState(config?.configured ? "idle" : "offline");
+      const startTime = Math.max(context.currentTime + 0.03, nextAudioTimeRef.current);
+      nextAudioTimeRef.current = startTime + buffer.duration;
+      activeAudioRef.current += 1;
+      source.onended = () => {
+        activeAudioRef.current = Math.max(0, activeAudioRef.current - 1);
+        if (!activeAudioRef.current) nextAudioTimeRef.current = 0;
+        settleAgentState();
+      };
       setAgentState("speaking");
-      source.start();
+      source.start(startTime);
     };
     workerRef.current = worker;
     return worker;
   }
 
   function loadVoice() {
+    voiceReadyRef.current = false;
     setVoiceStatus("loading");
     setVoiceProgress(0);
     setVoiceDetail("");
@@ -131,9 +189,7 @@ export default function App() {
   }
 
   function speak(text: string) {
-    if (voiceStatus !== "ready") return;
-    const speechText = toSpeechText(text);
-    if (speechText) getWorker().postMessage({ type: "synthesize", text: speechText });
+    splitSpeechText(text).forEach(queueSpeech);
   }
 
   async function askAgent(event: FormEvent) {
@@ -143,15 +199,36 @@ export default function App() {
 
     setError("");
     setResponse("");
+    speechBufferRef.current = "";
+    requestActiveRef.current = true;
     setAgentState("thinking");
+    const context = ensureAudioContext();
+    if (context.state === "suspended") void context.resume();
     try {
-      const answer = await window.desktop.chat(message);
-      setResponse(answer);
-      speak(answer);
-      if (voiceStatus !== "ready") setAgentState("idle");
+      let streamed = false;
+      const answer = await window.desktop.chat(message, (chunk) => {
+        streamed = true;
+        setResponse((current) => current + chunk);
+        speechBufferRef.current += chunk;
+        let extracted = takeCompleteSentence(speechBufferRef.current);
+        while (extracted.sentence) {
+          queueSpeech(extracted.sentence);
+          speechBufferRef.current = extracted.rest;
+          extracted = takeCompleteSentence(speechBufferRef.current);
+        }
+      });
+      if (!streamed) {
+        setResponse(answer);
+        speechBufferRef.current = answer;
+      }
+      queueSpeech(speechBufferRef.current);
+      speechBufferRef.current = "";
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "The agent request failed.");
       setAgentState("error");
+    } finally {
+      requestActiveRef.current = false;
+      settleAgentState();
     }
   }
 
@@ -183,7 +260,14 @@ export default function App() {
           </div>
 
           <div className="character-frame" aria-hidden="true">
-            <img src="/character/canonical-master.png" alt="" className="character" />
+            <div className="character-rig">
+              <img src="/character/canonical-master.png" alt="" className="character" />
+              <img
+                src="/character/canonical-master.png"
+                alt=""
+                className="character character-mouth"
+              />
+            </div>
           </div>
 
           <div className="voice-panel">
@@ -191,10 +275,10 @@ export default function App() {
               className="primary-button"
               type="button"
               onClick={handleVoiceAction}
-              disabled={voiceStatus === "loading" || agentState === "speaking"}
+              disabled={voiceStatus === "unloaded" || voiceStatus === "loading" || agentState === "speaking"}
             >
               {voiceStatus === "ready" ? <SpeakerHigh size={24} weight="bold" /> : <DownloadSimple size={24} weight="bold" />}
-              {voiceStatus === "unloaded" && "Load local voice (~90 MB)"}
+              {voiceStatus === "unloaded" && "Preparing local voice"}
               {voiceStatus === "loading" && (voiceProgress
                 ? `Loading local voice (${voiceProgress}%)`
                 : voiceDetail || "Loading local voice")}
@@ -222,7 +306,7 @@ export default function App() {
                 placeholder="Ask the agent to explain or test something…"
                 rows={3}
               />
-              <button className="send-button" type="submit" disabled={!prompt.trim() || agentState === "thinking"}>
+              <button className="send-button" type="submit" disabled={!prompt.trim() || agentState === "thinking" || agentState === "speaking"}>
                 <ArrowRight size={22} weight="bold" />
                 <span>Ask agent</span>
               </button>

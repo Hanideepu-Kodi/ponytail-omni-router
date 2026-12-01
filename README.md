@@ -35,7 +35,7 @@ npm install
 npm run dev
 ```
 
-Select **Load local voice** once to download and cache the free quantized Kokoro
-model. The app uses the `am_fenrir` voice and performs synthesis locally. Model
-responses are requested as plain spoken prose and cleaned of display-only
-Markdown before synthesis.
+The free quantized Kokoro model prepares automatically at launch and remains
+cached after its first download. The app uses the `am_fenrir` voice and performs
+synthesis locally. Model responses stream into the interface and are synthesized
+sentence by sentence after display-only Markdown is removed.

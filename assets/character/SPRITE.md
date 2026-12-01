@@ -42,6 +42,9 @@ edges and registration are not sufficiently deterministic for direct overlay.
 Production eyes, brows, and mouths must be extracted and registered against a
 single canonical head during the rigging step.
 
+The current speaking prototype subtly deforms a tightly registered crop of the
+canonical mouth. Replace it with aligned visemes before adding detailed lip sync.
+
 ## Coordinate contract
 
 - Canonical canvas: `1024 x 1536` RGBA PNG.

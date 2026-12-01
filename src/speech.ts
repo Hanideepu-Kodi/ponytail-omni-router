@@ -14,3 +14,17 @@ export function toSpeechText(value: string) {
     .replace(/\s+/g, " ")
     .trim();
 }
+
+export function takeCompleteSentence(value: string) {
+  const boundary = /[.!?]+(?:["”')\]]*)\s+/.exec(value);
+  if (!boundary) return { sentence: "", rest: value };
+  const end = (boundary.index ?? 0) + boundary[0].length;
+  return { sentence: toSpeechText(value.slice(0, end)), rest: value.slice(end) };
+}
+
+export function splitSpeechText(value: string) {
+  return value
+    .split(/(?<=[.!?])\s+/)
+    .map(toSpeechText)
+    .filter(Boolean);
+}

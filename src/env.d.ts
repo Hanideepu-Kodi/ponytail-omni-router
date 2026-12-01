@@ -9,6 +9,6 @@ type AppConfig = {
 interface Window {
   desktop?: {
     getConfig: () => Promise<AppConfig>;
-    chat: (prompt: string) => Promise<string>;
+    chat: (prompt: string, onChunk: (chunk: string) => void) => Promise<string>;
   };
 }

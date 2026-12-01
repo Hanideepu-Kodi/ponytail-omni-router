@@ -3,6 +3,7 @@ const path = require("node:path");
 const { pathToFileURL } = require("node:url");
 const dotenv = require("dotenv");
 const { getEndpointPolicy, isAllowedRendererUrl, parseEndpoint } = require("./security.cjs");
+const { parseOpenAiSseLine } = require("./stream.cjs");
 
 dotenv.config({ path: path.join(process.cwd(), ".env.local"), quiet: true });
 dotenv.config({ path: path.join(process.cwd(), ".env"), quiet: true });
@@ -16,6 +17,7 @@ const rendererEntryUrl = app.isPackaged
   ? pathToFileURL(path.join(__dirname, "..", "dist", "index.html")).href
   : "http://127.0.0.1:5173/";
 const maxPromptCharacters = 20_000;
+const maxResponseCharacters = 100_000;
 const voiceResponseInstruction = [
   "You are the voice of a desktop AI assistant.",
   "Default to concise, natural spoken prose under 120 words.",
@@ -84,18 +86,46 @@ ipcMain.handle("omniroute:chat", async (event, prompt) => {
         { role: "user", content: prompt.trim() },
       ],
       temperature: 0.4,
+      stream: true,
     }),
     signal: AbortSignal.timeout(90_000),
   });
 
-  const payload = await response.json().catch(() => null);
   if (!response.ok) {
+    const payload = await response.json().catch(() => null);
     const detail = payload?.error?.message || payload?.message || `HTTP ${response.status}`;
     throw new Error(`OmniRoute request failed: ${detail}`);
   }
 
-  const content = payload?.choices?.[0]?.message?.content;
-  if (typeof content !== "string" || !content.trim()) {
+  if (!response.body) throw new Error("OmniRoute returned no response stream.");
+
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  let content = "";
+
+  async function consumeLine(line) {
+    const delta = parseOpenAiSseLine(line);
+    if (typeof delta !== "string" || !delta) return delta;
+    content += delta;
+    if (content.length > maxResponseCharacters) throw new Error("OmniRoute response is too long.");
+    if (!event.sender.isDestroyed()) event.sender.send("omniroute:chunk", delta);
+    return delta;
+  }
+
+  while (true) {
+    const { done, value } = await reader.read();
+    buffer += decoder.decode(value, { stream: !done });
+    const lines = buffer.split(/\r?\n/);
+    buffer = lines.pop() || "";
+    for (const line of lines) {
+      if ((await consumeLine(line)) === null) break;
+    }
+    if (done) break;
+  }
+  if (buffer) await consumeLine(buffer);
+
+  if (!content.trim()) {
     throw new Error("OmniRoute returned an empty response.");
   }
   return content.trim();
