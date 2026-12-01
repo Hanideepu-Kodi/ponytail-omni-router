@@ -47,6 +47,8 @@ single canonical head during the rigging step.
 - Canonical canvas: `1024 x 1536` RGBA PNG.
 - Stage origin: bottom center.
 - Character pivot: normalized `(0.5, 1.0)` at the feet.
+- Runtime presentation uses one fixed portrait crop from the head through the
+  waist/forearms; the full-body source remains unchanged for future rigging.
 - Head, neck, shoulders, elbows, wrists, hips, knees, and ankles must keep one
   shared anchor set across every animation.
 - The stage owns scaling. Individual animation states must not use different
@@ -98,4 +100,3 @@ Before a sprite asset is allowed into the app:
 
 If any check fails, fix the shared rig or source layer. Do not compensate with
 per-state offsets.
-

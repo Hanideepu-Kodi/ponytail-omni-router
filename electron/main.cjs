@@ -16,6 +16,12 @@ const rendererEntryUrl = app.isPackaged
   ? pathToFileURL(path.join(__dirname, "..", "dist", "index.html")).href
   : "http://127.0.0.1:5173/";
 const maxPromptCharacters = 20_000;
+const voiceResponseInstruction = [
+  "You are the voice of a desktop AI assistant.",
+  "Default to concise, natural spoken prose under 120 words.",
+  "Do not use Markdown, bullets, numbered lists, code fences, emojis, stage directions, brackets, or decorative symbols.",
+  "If the user explicitly requests code, exact syntax, or a detailed list, provide it normally.",
+].join(" ");
 
 function assertTrustedSender(event) {
   if (!event.senderFrame || !isAllowedRendererUrl(event.senderFrame.url, rendererEntryUrl)) {
@@ -73,7 +79,10 @@ ipcMain.handle("omniroute:chat", async (event, prompt) => {
     headers,
     body: JSON.stringify({
       model,
-      messages: [{ role: "user", content: prompt.trim() }],
+      messages: [
+        { role: "system", content: voiceResponseInstruction },
+        { role: "user", content: prompt.trim() },
+      ],
       temperature: 0.4,
     }),
     signal: AbortSignal.timeout(90_000),

@@ -1,7 +1,7 @@
 import type { KokoroTTS } from "kokoro-js";
 
 const modelRevision = "1939ad2a8e416c0acfeecc08a694d14ef25f2231";
-const voice = "am_michael";
+const voice = "am_fenrir";
 const voiceBaseUrl = "https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve";
 const mutableVoiceUrl = `${voiceBaseUrl}/main/voices/${voice}.bin`;
 const pinnedVoiceUrl = `${voiceBaseUrl}/${modelRevision}/voices/${voice}.bin`;
@@ -50,7 +50,7 @@ self.onmessage = async (event: MessageEvent<{ type: "init" | "synthesize"; text?
     const text = event.data.text?.trim();
     if (!text) throw new Error("There is no response to speak.");
 
-    const result = await engine.generate(text, { voice });
+    const result = await engine.generate(text, { voice, speed: 0.94 });
     const samples = result.audio.slice();
     self.postMessage(
       { type: "audio", samples: samples.buffer, sampleRate: result.sampling_rate },

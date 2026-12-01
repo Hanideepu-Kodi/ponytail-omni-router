@@ -6,6 +6,7 @@ import {
   SpeakerHigh,
   WarningCircle,
 } from "@phosphor-icons/react";
+import { toSpeechText } from "./speech";
 
 type AgentState =
   | "idle"
@@ -131,7 +132,8 @@ export default function App() {
 
   function speak(text: string) {
     if (voiceStatus !== "ready") return;
-    getWorker().postMessage({ type: "synthesize", text });
+    const speechText = toSpeechText(text);
+    if (speechText) getWorker().postMessage({ type: "synthesize", text: speechText });
   }
 
   async function askAgent(event: FormEvent) {
