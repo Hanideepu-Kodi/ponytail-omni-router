@@ -177,12 +177,26 @@ button:disabled {
 
 .character-mouth {
   /* shortcut: reuse registered mouth pixels until the viseme atlas is production-ready. */
-  clip-path: inset(10.55% 47.05% 87.85% 47.05%);
+  clip-path: inset(11.25% 46.2% 87.7% 47.1%);
   filter: none;
   inset: 0;
   opacity: 0;
   position: absolute;
-  transform-origin: 50% 11.55%;
+  transform-origin: 50% 11.7%;
+}
+
+.character-mouth-aperture {
+  background: #4a2529;
+  border: 1px solid rgb(44 20 24 / 0.72);
+  border-radius: 50%;
+  height: 0.72%;
+  left: 47.15%;
+  opacity: 0;
+  position: absolute;
+  top: 11.42%;
+  transform: scaleY(0.12);
+  transform-origin: 50% 50%;
+  width: 6.65%;
 }
 
 .state-idle .character-rig,
@@ -196,6 +210,10 @@ button:disabled {
 
 .state-speaking .character-mouth {
   animation: mouth-talk 180ms ease-in-out infinite;
+}
+
+.state-speaking .character-mouth-aperture {
+  animation: mouth-open 180ms ease-in-out infinite;
 }
 
 .state-error .character,
@@ -382,8 +400,14 @@ textarea::placeholder {
 
 @keyframes mouth-talk {
   0%, 100% { opacity: 1; transform: scaleY(1); }
-  45% { opacity: 1; transform: scaleY(1.055); }
-  72% { opacity: 1; transform: scaleY(0.985); }
+  45% { opacity: 1; transform: scaleY(1.15); }
+  72% { opacity: 1; transform: scaleY(0.98); }
+}
+
+@keyframes mouth-open {
+  0%, 100% { opacity: 0; transform: scaleY(0.12); }
+  45% { opacity: 1; transform: scaleY(1); }
+  72% { opacity: 0.65; transform: scaleY(0.42); }
 }
 
 @media (prefers-reduced-motion: reduce) {

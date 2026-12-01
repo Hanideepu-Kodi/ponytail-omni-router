@@ -262,6 +262,7 @@ export default function App() {
           <div className="character-frame" aria-hidden="true">
             <div className="character-rig">
               <img src="/character/canonical-master.png" alt="" className="character" />
+              <span className="character-mouth-aperture" />
               <img
                 src="/character/canonical-master.png"
                 alt=""
