@@ -9,9 +9,9 @@
     "dev": "concurrently --kill-others-on-fail --names web,voice,app \"vite --host 127.0.0.1\" \"node scripts/voice-server.mjs\" \"wait-on tcp:5173 && electron .\"",
     "dev:web": "vite --host 127.0.0.1",
     "build": "tsc --noEmit && vite build",
-    "check": "tsc --noEmit && node --test electron/security.test.cjs electron/stream.test.cjs electron/conversation.test.cjs electron/contextMessage.test.cjs electron/projectReader.test.cjs electron/readonly.test.cjs electron/voice.test.cjs src/speech.test.ts src/reply/protocol.test.ts src/reply/gestures.test.ts src/character/poseSequencer.test.ts src/state/agentState.test.ts src/transcript/stabilize.test.ts src/stt/bargeIn.test.ts",
+    "check": "tsc --noEmit && node --test electron/security.test.cjs electron/stream.test.cjs electron/conversation.test.cjs electron/contextMessage.test.cjs electron/projectReader.test.cjs electron/readonly.test.cjs electron/voice.test.cjs src/speech.test.ts src/reply/protocol.test.ts src/reply/gestures.test.ts src/character/poseSequencer.test.ts src/character/wordBeats.test.ts src/state/agentState.test.ts src/transcript/stabilize.test.ts src/stt/bargeIn.test.ts",
     "voice": "node scripts/voice-server.mjs",
-    "poses:placeholder": "voice-server/.venvs/chatterbox/Scripts/python -I assets/character/tools/make_placeholder_poses.py"
+    "poses:import": "voice-server/.venvs/chatterbox/Scripts/python -I assets/character/tools/import_gemini_poses.py"
   },
   "dependencies": {
     "@huggingface/transformers": "^3.8.1",

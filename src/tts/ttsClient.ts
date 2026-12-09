@@ -23,9 +23,12 @@ export type TtsClientCallbacks = {
   onSpeakingStart: () => void;
   onActivitySettle: (activity: ActivitySnapshot) => void;
   onVoiceErrorChange: (message: string) => void;
-  /** Called when a sentence's audio starts playing, with the gestures cued for it. */
-  onGestures?: (gestures: Gesture[]) => void;
+  /** Called when a sentence's audio starts playing (or at once for a gesture-only sentence). */
+  onSentenceAudio?: (sentence: SentenceAudio) => void;
 };
+
+/** A sentence as it starts playing: its spoken text, cued gestures and audio length. */
+export type SentenceAudio = { text: string; gestures: Gesture[]; durationMs: number };
 
 type SpeechItem = { text: string; gestures: Gesture[] };
 
@@ -47,7 +50,7 @@ export function useTtsClient(callbacks: TtsClientCallbacks) {
   const voiceReadyRef = useRef(false);
   const pendingSpeechRef = useRef<SpeechItem[]>([]);
   const pendingSynthesisRef = useRef(0);
-  const pendingGenerationsRef = useRef<{ generation: number; gestures: Gesture[] }[]>([]);
+  const pendingGenerationsRef = useRef<{ generation: number; gestures: Gesture[]; text: string }[]>([]);
   const activeAudioRef = useRef(0);
   const generationRef = useRef(0);
 
@@ -72,7 +75,7 @@ export function useTtsClient(callbacks: TtsClientCallbacks) {
     const speechText = toSpeechText(text);
     if (!speechText) {
       // A sentence that was only a gesture cue still gets its pose.
-      if (gestures.length) callbacksRef.current.onGestures?.(gestures);
+      if (gestures.length) callbacksRef.current.onSentenceAudio?.({ text: "", gestures, durationMs: 0 });
       return;
     }
     if (!voiceReadyRef.current) {
@@ -80,7 +83,7 @@ export function useTtsClient(callbacks: TtsClientCallbacks) {
       return;
     }
     pendingSynthesisRef.current += 1;
-    pendingGenerationsRef.current.push({ generation: generationRef.current, gestures });
+    pendingGenerationsRef.current.push({ generation: generationRef.current, gestures, text: speechText });
     if (localRef.current) synthesizeLocally(speechText);
     else getWorker().postMessage({ type: "synthesize", text: speechText });
   }
@@ -156,7 +159,11 @@ export function useTtsClient(callbacks: TtsClientCallbacks) {
 
     activeAudioRef.current += 1;
     callbacksRef.current.onSpeakingStart();
-    const gestures = result.gestures;
+    const sentence: SentenceAudio = {
+      text: result.text,
+      gestures: result.gestures,
+      durationMs: ((samples.byteLength / Float32Array.BYTES_PER_ELEMENT) / sampleRate) * 1000,
+    };
     await getScheduler().enqueue(
       new Float32Array(samples),
       sampleRate,
@@ -164,7 +171,7 @@ export function useTtsClient(callbacks: TtsClientCallbacks) {
         activeAudioRef.current = Math.max(0, activeAudioRef.current - 1);
         notifySettle();
       },
-      gestures.length ? () => callbacksRef.current.onGestures?.(gestures) : undefined,
+      () => callbacksRef.current.onSentenceAudio?.(sentence),
     );
   }
 

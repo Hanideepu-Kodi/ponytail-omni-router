@@ -4,6 +4,8 @@ import type { AgentState } from "../state/agentState";
 import { allPoseFiles, basePoseFor, POSE_CLIPS } from "./poseClips";
 
 import { clipPlayMs, createPoseSequencer, type PoseFrameState } from "./poseSequencer";
+import { planWordBeats, splitWords, startCarry, type Beat, type BeatCarry } from "./wordBeats";
+import type { SentenceAudio } from "../tts/ttsClient";
 
 /** Every drawing stays mounted (and decoded); only the current one is visible, so swaps never blank. */
 const POSE_FILES = allPoseFiles();
@@ -27,8 +29,18 @@ export function useStopMotion(state: AgentState) {
     }
   }, []);
 
+  // Word beats count across the sentences of one reply; a new reply starts fresh.
+  const carryRef = useRef<BeatCarry>(startCarry());
+  /** Pending beats of the sentence being spoken; dropped when speech ends or is cut off. */
+  const speechBeatsRef = useRef<number[]>([]);
   useEffect(() => {
     sequencerRef.current.setBase(basePoseFor(state), performance.now());
+    if (state !== "speaking") {
+      carryRef.current = startCarry();
+      speechBeatsRef.current.forEach((id) => window.clearTimeout(id));
+      speechBeatsRef.current = [];
+      sequencerRef.current.endTalk();
+    }
     refresh();
   }, [state, refresh]);
 
@@ -51,33 +63,63 @@ export function useStopMotion(state: AgentState) {
     return () => {
       window.clearTimeout(timerRef.current);
       queuedRef.current.forEach((id) => window.clearTimeout(id));
+      speechBeatsRef.current.forEach((id) => window.clearTimeout(id));
     };
   }, []);
 
-  /** Plays gestures in order: the first now, each next one after the previous clip. */
-  const cue = useCallback(
-    (gestures: Gesture[]) => {
-      queuedRef.current.forEach((id) => window.clearTimeout(id));
-      queuedRef.current = [];
-      let delay = 0;
-      for (const gesture of gestures) {
-        if (delay === 0) {
-          sequencerRef.current.cue(gesture, performance.now());
-        } else {
-          queuedRef.current.push(
-            window.setTimeout(() => {
-              sequencerRef.current.cue(gesture, performance.now());
-              refresh();
-            }, delay),
-          );
+  /** Replaces any queued pose changes with these, timed from now. */
+  const schedule = useCallback(
+    (beats: Beat[], queue: { current: number[] }) => {
+      for (const ref of [queuedRef, speechBeatsRef]) {
+        ref.current.forEach((id) => window.clearTimeout(id));
+        ref.current = [];
+      }
+      for (const beat of beats) {
+        if (beat.atMs <= 0) {
+          sequencerRef.current.cue(beat.pose, performance.now(), beat.talk);
+          continue;
         }
-        const clip = POSE_CLIPS[gesture];
-        delay += clipPlayMs(clip) + Math.min(clip.holdMs, MAX_HOLD_BETWEEN_CUES_MS);
+        queue.current.push(
+          window.setTimeout(() => {
+            sequencerRef.current.cue(beat.pose, performance.now(), beat.talk);
+            refresh();
+          }, beat.atMs),
+        );
       }
       refresh();
     },
     [refresh],
   );
 
-  return { pose: frame.pose, file: frame.file, files: POSE_FILES, popRef, cue };
+  /** Plays gestures in order outside speech (e.g. an error): the first now, each next after the previous clip. */
+  const cue = useCallback(
+    (gestures: Gesture[]) => {
+      let atMs = 0;
+      const beats = gestures.map((pose) => {
+        const beat = { atMs, pose };
+        const clip = POSE_CLIPS[pose];
+        atMs += clipPlayMs(clip) + Math.min(clip.holdMs, MAX_HOLD_BETWEEN_CUES_MS);
+        return beat;
+      });
+      schedule(beats, queuedRef);
+    },
+    [schedule],
+  );
+
+  /** A sentence started playing: its cued gestures, then a pose change every few words or at punctuation. */
+  const speakSentence = useCallback(
+    (sentence: SentenceAudio) => {
+      const plan = planWordBeats({
+        words: splitWords(sentence.text),
+        durationMs: sentence.durationMs,
+        gestures: sentence.gestures,
+        carry: carryRef.current,
+      });
+      carryRef.current = plan.carry;
+      if (plan.beats.length) schedule(plan.beats, speechBeatsRef);
+    },
+    [schedule],
+  );
+
+  return { pose: frame.pose, file: frame.file, files: POSE_FILES, popRef, cue, speakSentence };
 }

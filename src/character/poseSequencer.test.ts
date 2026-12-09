@@ -67,3 +67,14 @@ test("every gesture has drawings, and every drawing exists", () => {
     assert.ok(existsSync(assets + file.replace(/^\//, "")), `missing ${file}`);
   }
 });
+
+test("a talking pose holds until the next cue or the end of speech", () => {
+  const sequencer = createPoseSequencer(POSE_CLIPS, "neutral");
+  sequencer.cue("shrug", 0, true);
+  assert.equal(sequencer.frameAt(60_000).pose, "shrug");
+  sequencer.endTalk();
+  assert.equal(sequencer.frameAt(60_001).pose, "neutral");
+  sequencer.cue("thumbs_up", 70_000);
+  sequencer.endTalk(); // a cued gesture still finishes
+  assert.equal(sequencer.frameAt(70_100).pose, "thumbs_up");
+});

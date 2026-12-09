@@ -161,11 +161,16 @@ button:disabled {
   padding: 8px 0 0;
 }
 
+/* Pose art is 3:4, drawn from the top of the head to mid-thigh. The stage
+   zooms in to head-to-waist: the rig is taller than the frame, nudged up past
+   the empty space above the head, and the frame crops the legs. */
 .character-rig {
-  aspect-ratio: 2 / 3;
-  height: 215%;
+  aspect-ratio: 3 / 4;
+  flex: none;
+  height: 132%;
   position: relative;
-  transform-origin: 50% 22%;
+  top: -4%;
+  transform-origin: 50% 30%;
 }
 
 .character {

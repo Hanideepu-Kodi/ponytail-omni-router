@@ -115,7 +115,7 @@ export default function App() {
       setError(message);
       if (message) setAgentState("error");
     },
-    onGestures: (gestures) => stopMotion.cue(gestures),
+    onSentenceAudio: (sentence) => stopMotion.speakSentence(sentence),
   });
 
   function updateTurn(id: string, patch: Partial<Turn>) {

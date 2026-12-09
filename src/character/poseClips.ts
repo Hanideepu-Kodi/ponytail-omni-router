@@ -19,7 +19,8 @@ export const POSE_CLIPS: PoseClips = {
   nod: {
     frames: [
       { file: file("nod_1"), ms: STEP_MS * 2 },
-      { file: file("nod_2"), ms: STEP_MS * 2 },
+      // the head comes back up: the base drawing is the second nod frame
+      { file: file("neutral_1"), ms: STEP_MS * 2 },
     ],
     loops: 2,
     holdMs: 200,

@@ -28,13 +28,13 @@ export function clipPlayMs(clip: PoseClip) {
 export function createPoseSequencer(clips: PoseClips, initialBase: Gesture = "neutral") {
   let base: Gesture = initialBase;
   let baseSince = 0;
-  let cue: { pose: Gesture; at: number; id: number } | undefined;
+  let cue: { pose: Gesture; at: number; id: number; holdMs: number; talk: boolean } | undefined;
   let cueCount = 0;
 
   function active(now: number) {
     if (!cue) return undefined;
     const clip = clips[cue.pose];
-    if (now >= cue.at + clipPlayMs(clip) + clip.holdMs) {
+    if (now >= cue.at + clipPlayMs(clip) + cue.holdMs) {
       cue = undefined;
       return undefined;
     }
@@ -70,10 +70,17 @@ export function createPoseSequencer(clips: PoseClips, initialBase: Gesture = "ne
   }
 
   return {
-    /** Play a gesture now, replacing any gesture in progress. */
-    cue(pose: Gesture, now: number) {
+    /**
+     * Play a gesture now, replacing any gesture in progress. A talking pose
+     * (`talk`) holds until the next cue or `endTalk` instead of timing out.
+     */
+    cue(pose: Gesture, now: number, talk = false) {
       cueCount += 1;
-      cue = { pose, at: now, id: cueCount };
+      cue = { pose, at: now, id: cueCount, talk, holdMs: talk ? Infinity : clips[pose].holdMs };
+    },
+    /** Speech ended: drop a held talking pose (a cued gesture still finishes). */
+    endTalk() {
+      if (cue?.talk) cue = undefined;
     },
     /** The pose shown when no gesture is playing (follows the agent state). */
     setBase(pose: Gesture, now: number) {
@@ -85,7 +92,7 @@ export function createPoseSequencer(clips: PoseClips, initialBase: Gesture = "ne
       const current = active(now);
       if (current) {
         const clip = clips[current.pose];
-        const endsAt = current.at + clipPlayMs(clip) + clip.holdMs;
+        const endsAt = current.at + clipPlayMs(clip) + current.holdMs;
         return frameOf(current.pose, current.at, now, endsAt, `cue${current.id}`);
       }
       return frameOf(base, baseSince, now, Infinity, `base:${base}`);
