@@ -1,0 +1,224 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1300 900" width="1300" height="900" font-family="Segoe UI, -apple-system, Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#3b3f46"/>
+    </marker>
+    <style>
+      .title { font-size: 24px; font-weight: 700; fill: #1f2328; }
+      .sub { font-size: 14px; fill: #57606a; }
+      .h { font-size: 15px; font-weight: 700; fill: #1f2328; }
+      .hc { font-size: 15px; font-weight: 700; fill: #1f2328; text-anchor: middle; }
+      .t { font-size: 12.5px; fill: #2f343b; }
+      .tc { font-size: 12.5px; fill: #2f343b; text-anchor: middle; }
+      .lbl { font-size: 12px; fill: #1f2328; font-weight: 600; }
+      .lblc { font-size: 11px; fill: #1f2328; font-weight: 600; text-anchor: middle; }
+      .mono { font-family: Consolas, Menlo, monospace; font-size: 12px; fill: #57606a; }
+      .line { stroke: #3b3f46; stroke-width: 1.8; fill: none; }
+    </style>
+  </defs>
+
+  <rect width="1300" height="900" fill="#ffffff"/>
+  <text x="30" y="40" class="title">Ponytail: system overview</text>
+  <text x="30" y="64" class="sub">Which parts exist and how they connect. Arrows point the way data flows. It all runs on your machine; when you ask, only the model router talks to the cloud.</text>
+
+  <!-- ============ You ============ -->
+  <rect x="30" y="90" width="220" height="74" rx="10" fill="#fff4e5" stroke="#e0992f" stroke-width="1.6"/>
+  <text x="140" y="120" class="hc">Microphone</text>
+  <text x="140" y="142" class="tc">you ask out loud</text>
+
+  <rect x="350" y="90" width="220" height="74" rx="10" fill="#fff4e5" stroke="#e0992f" stroke-width="1.6"/>
+  <text x="460" y="120" class="hc">Speakers</text>
+  <text x="460" y="142" class="tc">Ponytail answers out loud</text>
+
+  <rect x="680" y="90" width="150" height="74" rx="10" fill="#fff4e5" stroke="#e0992f" stroke-width="1.6"/>
+  <text x="755" y="120" class="hc">Project folder</text>
+  <text x="755" y="142" class="tc">your source code</text>
+
+  <rect x="850" y="90" width="160" height="74" rx="10" fill="#fff4e5" stroke="#e0992f" stroke-width="1.6"/>
+  <text x="930" y="120" class="hc">Your screen</text>
+  <text x="930" y="142" class="tc">when "Screen" is on</text>
+
+  <!-- ============ Electron container ============ -->
+  <rect x="20" y="194" width="1012" height="676" rx="14" fill="#fafbfc" stroke="#8c959f" stroke-width="1.4" stroke-dasharray="8 5"/>
+  <text x="64" y="220" class="h">Electron desktop app</text>
+  <text x="232" y="220" class="sub">(npm run dev starts it with both local servers)</text>
+
+  <!-- Renderer -->
+  <rect x="40" y="244" width="540" height="606" rx="12" fill="#eef4ff" stroke="#4a7bd0" stroke-width="1.6"/>
+  <text x="58" y="270" class="h">Renderer: the window you see (React)</text>
+  <text x="58" y="289" class="t">Sandboxed: no Node.js, no file system. It can only use the 7 bridge calls.</text>
+
+  <rect x="58" y="306" width="250" height="150" rx="9" fill="#ffffff" stroke="#4a7bd0" stroke-width="1.2"/>
+  <text x="72" y="330" class="h">Speech in</text>
+  <text x="72" y="352" class="t">vad.ts: Silero VAD hears you start/stop</text>
+  <text x="72" y="372" class="t">stt.worker.ts: Whisper tiny.en turns</text>
+  <text x="72" y="389" class="t">  audio into text, in a background worker</text>
+  <text x="72" y="409" class="t">stabilize.ts: keeps the live transcript steady</text>
+  <text x="72" y="429" class="t">bargeIn.ts: talking over him stops him</text>
+  <text x="72" y="447" class="mono">src/stt/</text>
+
+  <rect x="318" y="306" width="250" height="150" rx="9" fill="#ffffff" stroke="#4a7bd0" stroke-width="1.2"/>
+  <text x="332" y="330" class="h">Voice out</text>
+  <text x="332" y="352" class="t">ttsClient.ts: queues sentences in order,</text>
+  <text x="332" y="369" class="t">  asks the voice server for audio</text>
+  <text x="332" y="389" class="t">tts.worker.ts: Kokoro, the basic voice</text>
+  <text x="332" y="406" class="t">  used if the voice server is down</text>
+  <text x="332" y="426" class="t">playbackScheduler.ts: plays back-to-back</text>
+  <text x="332" y="447" class="mono">src/tts/ · src/audio/</text>
+
+  <rect x="58" y="500" width="250" height="186" rx="9" fill="#ffffff" stroke="#4a7bd0" stroke-width="1.2"/>
+  <text x="72" y="524" class="h">Conversation</text>
+  <text x="72" y="546" class="t">App.tsx: the agent state (idle, listening,</text>
+  <text x="72" y="563" class="t">  thinking, speaking...) and the layout</text>
+  <text x="72" y="583" class="t">chatClient.ts: sends the question,</text>
+  <text x="72" y="600" class="t">  receives the streamed answer</text>
+  <text x="72" y="620" class="t">protocol.ts: splits &lt;say&gt; from &lt;show&gt;</text>
+  <text x="72" y="640" class="t">speech.ts: cuts &lt;say&gt; into sentences</text>
+  <text x="72" y="660" class="t">ReplyMarkdown.tsx: renders &lt;show&gt;</text>
+  <text x="72" y="678" class="mono">src/chat/ · src/reply/</text>
+
+  <rect x="318" y="500" width="250" height="186" rx="9" fill="#ffffff" stroke="#4a7bd0" stroke-width="1.2"/>
+  <text x="332" y="524" class="h">Character</text>
+  <text x="332" y="546" class="t">wordBeats.ts: when to change pose</text>
+  <text x="332" y="563" class="t">  (5 words, punctuation, cues)</text>
+  <text x="332" y="583" class="t">poseSequencer.ts + poseClips.ts:</text>
+  <text x="332" y="600" class="t">  which drawing shows, for how long</text>
+  <text x="332" y="620" class="t">placement.ts: where he stands</text>
+  <text x="332" y="640" class="t">useStopMotion.ts: runs it all</text>
+  <text x="332" y="660" class="t">poses/*.webp: 11 drawings</text>
+  <text x="332" y="678" class="mono">src/character/</text>
+
+  <!-- renderer internal arrows -->
+  <path d="M150 456 L150 498" class="line" marker-end="url(#arrow)"/>
+  <text x="158" y="482" class="lbl">transcript</text>
+  <path d="M282 500 L350 458" class="line" marker-end="url(#arrow)"/>
+  <text x="322" y="490" class="lbl">sentences + gestures</text>
+  <path d="M520 456 L520 498" class="line" marker-end="url(#arrow)"/>
+  <text x="514" y="472" class="lbl" text-anchor="end">audio started</text>
+
+  <rect x="58" y="756" width="510" height="80" rx="9" fill="#ffffff" stroke="#4a7bd0" stroke-width="1.2"/>
+  <text x="72" y="778" class="h">What you see</text>
+  <text x="72" y="798" class="t">Left: the stage with the character, mic button, hands-free / push-to-talk.</text>
+  <text x="72" y="815" class="t">Right: the chat, with "Screen" and "Choose project folder" chips that pick</text>
+  <text x="72" y="830" class="t">what context goes with the next question. styles.css frames the stage.</text>
+
+  <!-- Bridge -->
+  <rect x="596" y="244" width="50" height="606" rx="10" fill="#f4ecff" stroke="#8b5cf6" stroke-width="1.6"/>
+  <text transform="translate(627 572) rotate(-90)" class="hc">preload bridge (7 calls)</text>
+
+  <!-- Main -->
+  <rect x="672" y="244" width="340" height="606" rx="12" fill="#fdeef1" stroke="#b0405a" stroke-width="1.6"/>
+  <text x="690" y="270" class="h">Main process (Node.js)</text>
+  <text x="690" y="289" class="t">The only part that touches the OS and network.</text>
+
+  <rect x="688" y="302" width="308" height="64" rx="9" fill="#ffffff" stroke="#b0405a" stroke-width="1.2"/>
+  <text x="702" y="324" class="h">security.cjs</text>
+  <text x="702" y="343" class="t">Only our own window may call in; model and</text>
+  <text x="702" y="359" class="t">voice URLs must be loopback; mic only.</text>
+
+  <rect x="688" y="378" width="308" height="70" rx="9" fill="#ffffff" stroke="#b0405a" stroke-width="1.2"/>
+  <text x="702" y="400" class="h">voice.cjs</text>
+  <text x="702" y="419" class="t">Sends a sentence to the voice server, turns</text>
+  <text x="702" y="436" class="t">the WAV into samples, gives up fast if slow.</text>
+
+  <rect x="688" y="460" width="308" height="56" rx="9" fill="#ffffff" stroke="#b0405a" stroke-width="1.2"/>
+  <text x="702" y="482" class="h">screenCapture.cjs</text>
+  <text x="702" y="503" class="t">Screenshot as JPEG, in memory, for one question.</text>
+
+  <rect x="688" y="528" width="308" height="62" rx="9" fill="#ffffff" stroke="#b0405a" stroke-width="2.4"/>
+  <text x="702" y="550" class="h">projectReader.cjs</text>
+  <text x="702" y="569" class="t">The ONLY file-system code. Reads the file list,</text>
+  <text x="702" y="585" class="t">files you name and recent edits; never writes.</text>
+
+  <rect x="688" y="602" width="308" height="160" rx="9" fill="#ffffff" stroke="#b0405a" stroke-width="1.2"/>
+  <text x="702" y="624" class="h">llm:chat handler (main.cjs)</text>
+  <text x="702" y="646" class="t">conversation.cjs: checks the messages</text>
+  <text x="702" y="666" class="t">persona.cjs: adds the system prompt (short</text>
+  <text x="702" y="683" class="t">  answers, &lt;say&gt;/&lt;show&gt;, [gesture] cues)</text>
+  <text x="702" y="703" class="t">contextMessage.cjs: attaches the screenshot</text>
+  <text x="702" y="720" class="t">  and file excerpts to the newest question</text>
+  <text x="702" y="740" class="t">stream.cjs: reads the reply as it streams</text>
+
+  <rect x="688" y="774" width="308" height="64" rx="9" fill="#fff8e6" stroke="#c99400" stroke-width="1.2"/>
+  <text x="702" y="795" class="h">Read-only, enforced by tests</text>
+  <text x="702" y="813" class="t">readonly.test.cjs fails if any other file uses</text>
+  <text x="702" y="829" class="t">the file system or the bridge grows a new call.</text>
+
+  <!-- context into llm:chat -->
+  <path d="M842 590 L842 600" class="line" marker-end="url(#arrow)"/>
+
+  <!-- ============ Services ============ -->
+  <rect x="1062" y="300" width="218" height="160" rx="12" fill="#e9f7ef" stroke="#2f9e62" stroke-width="1.6"/>
+  <text x="1171" y="326" class="hc">Voice server</text>
+  <text x="1171" y="346" class="mono" text-anchor="middle">127.0.0.1:31480</text>
+  <text x="1171" y="367" class="tc">voice-server/server.py</text>
+  <text x="1171" y="387" class="tc">Chatterbox-Turbo on the GPU,</text>
+  <text x="1171" y="404" class="tc">cloned "American" voice.</text>
+  <text x="1171" y="424" class="tc">One sentence in, WAV out;</text>
+  <text x="1171" y="441" class="tc">runaway output is capped.</text>
+
+  <rect x="1062" y="500" width="218" height="100" rx="12" fill="#f2f2f2" stroke="#8c959f" stroke-width="1.6"/>
+  <text x="1171" y="525" class="hc">Cloud models</text>
+  <text x="1171" y="546" class="tc">Groq qwen3.8-27b: text</text>
+  <text x="1171" y="566" class="tc">Google gemini-flash-lite:</text>
+  <text x="1171" y="583" class="tc">questions with a screenshot</text>
+
+  <rect x="1062" y="640" width="218" height="122" rx="12" fill="#e9f7ef" stroke="#2f9e62" stroke-width="1.6"/>
+  <text x="1171" y="665" class="hc">FreeLLMAPI</text>
+  <text x="1171" y="685" class="mono" text-anchor="middle">127.0.0.1:31415/v1</text>
+  <text x="1171" y="706" class="tc">OpenAI-compatible router.</text>
+  <text x="1171" y="723" class="tc">Holds the API keys, picks a</text>
+  <text x="1171" y="740" class="tc">provider for each model.</text>
+
+  <!-- ============ Arrows across boxes ============ -->
+  <!-- mic -> speech in ; voice out -> speakers -->
+  <path d="M50 164 L50 380 L56 380" class="line" marker-end="url(#arrow)"/>
+  <path d="M540 304 L540 166" class="line" marker-end="url(#arrow)"/>
+
+  <!-- project folder -> projectReader (outer lane), screen -> screenCapture (inner lane) -->
+  <path d="M755 164 L755 228 L654 228 L654 559 L686 559" class="line" marker-end="url(#arrow)"/>
+  <text x="762" y="186" class="lbl">read only</text>
+  <path d="M930 164 L930 238 L663 238 L663 488 L686 488" class="line" marker-end="url(#arrow)"/>
+  <text x="937" y="186" class="lbl">screenshot</text>
+
+  <!-- voice out <-> voice.cjs across the bridge -->
+  <path d="M568 400 L686 400" class="line" marker-end="url(#arrow)"/>
+  <path d="M686 428 L570 428" class="line" marker-end="url(#arrow)"/>
+  <text x="621" y="394" class="lblc">text</text>
+  <text x="621" y="444" class="lblc">audio</text>
+
+  <!-- conversation <-> llm:chat, under the Character box -->
+  <path d="M230 686 L230 704 L686 704" class="line" marker-end="url(#arrow)"/>
+  <text x="328" y="700" class="lbl">question + "use screen? use folder?"</text>
+  <path d="M686 738 L260 738 L260 688" class="line" marker-end="url(#arrow)"/>
+  <text x="328" y="733" class="lbl">the reply, streamed in pieces</text>
+
+  <!-- voice.cjs <-> voice server -->
+  <path d="M996 400 L1060 400" class="line" marker-end="url(#arrow)"/>
+  <path d="M1060 428 L996 428" class="line" marker-end="url(#arrow)"/>
+
+  <!-- llm:chat <-> FreeLLMAPI -->
+  <path d="M996 680 L1060 680" class="line" marker-end="url(#arrow)"/>
+  <path d="M1060 712 L996 712" class="line" marker-end="url(#arrow)"/>
+
+  <!-- FreeLLMAPI <-> cloud -->
+  <path d="M1150 640 L1150 602" class="line" marker-end="url(#arrow)"/>
+  <path d="M1192 602 L1192 638" class="line" marker-end="url(#arrow)"/>
+  <text x="1200" y="626" class="lbl">HTTPS</text>
+
+  <!-- Legend -->
+  <g transform="translate(1062 790)">
+    <rect x="0" y="0" width="14" height="14" rx="3" fill="#fff4e5" stroke="#e0992f"/>
+    <text x="20" y="12" class="t">you</text>
+    <rect x="62" y="0" width="14" height="14" rx="3" fill="#eef4ff" stroke="#4a7bd0"/>
+    <text x="82" y="12" class="t">window</text>
+    <rect x="144" y="0" width="14" height="14" rx="3" fill="#fdeef1" stroke="#b0405a"/>
+    <text x="164" y="12" class="t">main</text>
+    <rect x="0" y="24" width="14" height="14" rx="3" fill="#e9f7ef" stroke="#2f9e62"/>
+    <text x="20" y="36" class="t">local server</text>
+    <rect x="104" y="24" width="14" height="14" rx="3" fill="#f2f2f2" stroke="#8c959f"/>
+    <text x="124" y="36" class="t">cloud</text>
+    <rect x="0" y="48" width="14" height="14" rx="3" fill="#f4ecff" stroke="#8b5cf6"/>
+    <text x="20" y="60" class="t">bridge (window to main)</text>
+  </g>
+</svg>

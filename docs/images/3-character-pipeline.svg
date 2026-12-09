@@ -1,0 +1,185 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1300 836" width="1300" height="836" font-family="Segoe UI, -apple-system, Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#3b3f46"/>
+    </marker>
+    <style>
+      .title { font-size: 24px; font-weight: 700; fill: #1f2328; }
+      .sub { font-size: 14px; fill: #57606a; }
+      .h { font-size: 15px; font-weight: 700; fill: #1f2328; }
+      .t { font-size: 12.5px; fill: #2f343b; }
+      .lbl { font-size: 12px; fill: #1f2328; font-weight: 600; }
+      .mono { font-family: Consolas, Menlo, monospace; font-size: 12px; fill: #57606a; }
+      .word { font-family: Consolas, Menlo, monospace; font-size: 16px; fill: #1f2328; }
+      .chip { font-size: 11px; font-weight: 700; fill: #ffffff; text-anchor: middle; }
+      .why { font-size: 10.5px; fill: #8a2c43; font-weight: 600; text-anchor: middle; }
+      .line { stroke: #3b3f46; stroke-width: 1.8; fill: none; }
+      .tick { stroke: #8a2c43; stroke-width: 1.4; }
+    </style>
+  </defs>
+
+  <rect width="1300" height="836" fill="#ffffff"/>
+  <text x="30" y="40" class="title">How the character moves</text>
+  <text x="30" y="64" class="sub">From "a sentence started playing" to the drawing on screen, and what each frame change looks like. All of it lives in src/character/ and runs in the window.</text>
+
+  <!-- Inputs -->
+  <rect x="40" y="96" width="280" height="130" rx="10" fill="#eef4ff" stroke="#4a7bd0" stroke-width="1.6"/>
+  <text x="56" y="120" class="h">A sentence starts playing</text>
+  <text x="56" y="140" class="mono">from ttsClient.ts</text>
+  <text x="56" y="162" class="t">text: "No, the code is fine."</text>
+  <text x="56" y="181" class="t">gestures: the [cues] the model wrote</text>
+  <text x="56" y="200" class="t">durationMs: how long its audio is</text>
+  <text x="56" y="218" class="t" fill="#57606a">fires exactly when the audio starts</text>
+
+  <rect x="40" y="246" width="280" height="110" rx="10" fill="#eef4ff" stroke="#4a7bd0" stroke-width="1.6"/>
+  <text x="56" y="270" class="h">The agent state</text>
+  <text x="56" y="290" class="mono">from App.tsx</text>
+  <text x="56" y="312" class="t">thinking: think pose · error: shrug</text>
+  <text x="56" y="331" class="t">anything else: neutral (the base pose)</text>
+  <text x="56" y="348" class="t" fill="#57606a">stopping speech clears talking poses</text>
+
+  <!-- wordBeats -->
+  <rect x="370" y="96" width="380" height="260" rx="10" fill="#ffffff" stroke="#4a7bd0" stroke-width="1.8"/>
+  <text x="386" y="120" class="h">wordBeats.ts: where the pose changes go</text>
+  <text x="386" y="146" class="t">Each word gets an equal slice of the audio length.</text>
+  <text x="386" y="166" class="t">A change lands before a word when:</text>
+  <text x="400" y="187" class="t">• it's the first word of the reply, or</text>
+  <text x="400" y="206" class="t">• the word before ended in punctuation ( . , ! ? : ; — ), or</text>
+  <text x="400" y="225" class="t">• 5 words have passed since the last change.</text>
+  <text x="386" y="248" class="t">Cued gestures take the first changes of their sentence.</text>
+  <text x="386" y="267" class="t">Other changes pick a random pose from 9 (all but wave),</text>
+  <text x="386" y="284" class="t">never one shown in the last two changes.</text>
+  <text x="386" y="306" class="t">Never two changes within 450 ms (no strobing).</text>
+  <text x="386" y="328" class="t">The count carries across sentences of one reply.</text>
+  <text x="386" y="346" class="mono">planWordBeats() → [{ atMs, pose, talk }]</text>
+
+  <!-- Example -->
+  <rect x="790" y="96" width="480" height="260" rx="10" fill="#fafbfc" stroke="#8c959f" stroke-width="1.4"/>
+  <text x="806" y="120" class="h">Example: "[wave] Hi! No, the code is fine.</text>
+  <text x="806" y="139" class="h">Your test expects five instead of four."</text>
+
+  <!-- row 1 -->
+  <g>
+    <rect x="796" y="158" width="44" height="20" rx="10" fill="#e0992f"/><text x="818" y="172" class="chip">wave</text>
+    <rect x="842" y="184" width="50" height="20" rx="10" fill="#b0405a"/><text x="867" y="198" class="chip">shrug</text>
+    <rect x="894" y="158" width="48" height="20" rx="10" fill="#b0405a"/><text x="918" y="172" class="chip">point</text>
+    <line x1="806" y1="178" x2="806" y2="214" class="tick"/>
+    <line x1="856" y1="204" x2="856" y2="214" class="tick"/>
+    <line x1="906" y1="178" x2="906" y2="214" class="tick"/>
+    <text x="806" y="232" class="word">Hi!</text>
+    <text x="856" y="232" class="word">No,</text>
+    <text x="906" y="232" class="word">the</text>
+    <text x="948" y="232" class="word">code</text>
+    <text x="998" y="232" class="word">is</text>
+    <text x="1026" y="232" class="word">fine.</text>
+    <text x="820" y="249" class="why">[wave] cue</text>
+    <text x="870" y="249" class="why">after !</text>
+    <text x="918" y="249" class="why">after ,</text>
+  </g>
+  <!-- row 2 -->
+  <g>
+    <rect x="796" y="268" width="48" height="20" rx="10" fill="#b0405a"/><text x="820" y="282" class="chip">think</text>
+    <rect x="1090" y="268" width="76" height="20" rx="10" fill="#b0405a"/><text x="1128" y="282" class="chip">thumbs_up</text>
+    <line x1="806" y1="288" x2="806" y2="300" class="tick"/>
+    <line x1="1124" y1="288" x2="1124" y2="300" class="tick"/>
+    <text x="806" y="318" class="word">Your</text>
+    <text x="856" y="318" class="word">test</text>
+    <text x="906" y="318" class="word">expects</text>
+    <text x="986" y="318" class="word">five</text>
+    <text x="1036" y="318" class="word">instead</text>
+    <text x="1116" y="318" class="word">of</text>
+    <text x="1146" y="318" class="word">four.</text>
+    <text x="824" y="337" class="why">after .</text>
+    <text x="1128" y="337" class="why">5 words</text>
+  </g>
+
+  <!-- arrows inputs -> wordBeats, example -->
+  <path d="M320 160 L368 160" class="line" marker-end="url(#arrow)"/>
+  <path d="M750 226 L788 226" class="line" marker-end="url(#arrow)" stroke-dasharray="5 4"/>
+
+  <!-- poseClips -->
+  <rect x="40" y="410" width="280" height="200" rx="10" fill="#eef4ff" stroke="#4a7bd0" stroke-width="1.6"/>
+  <text x="56" y="434" class="h">poseClips.ts: the drawings</text>
+  <text x="56" y="456" class="t">wave: wave_1 ↔ wave_2, 3 times</text>
+  <text x="56" y="475" class="t">nod: nod_1 ↔ neutral_1, twice</text>
+  <text x="56" y="494" class="t">everything else: one drawing, held</text>
+  <text x="56" y="513" class="t">  (cued: 1.5 to 2.2 s · talking: until</text>
+  <text x="56" y="530" class="t">  the next change)</text>
+  <text x="56" y="552" class="t">Loops run "on twos": 83 ms per step,</text>
+  <text x="56" y="569" class="t">like hand-drawn animation at 12 fps.</text>
+  <text x="56" y="596" class="mono">assets/character/poses/*.webp</text>
+
+  <!-- useStopMotion + poseSequencer -->
+  <rect x="370" y="410" width="380" height="200" rx="10" fill="#ffffff" stroke="#4a7bd0" stroke-width="1.8"/>
+  <text x="386" y="434" class="h">useStopMotion.ts + poseSequencer.ts</text>
+  <text x="386" y="458" class="t">Sets a timer for each change, counted from the</text>
+  <text x="386" y="475" class="t">moment the audio started.</text>
+  <text x="386" y="497" class="t">poseSequencer decides the drawing for any moment:</text>
+  <text x="400" y="516" class="t">the cue playing now (its clip and hold), else</text>
+  <text x="400" y="533" class="t">the base pose from the agent state.</text>
+  <text x="386" y="555" class="t">The thinking pose stays until the first sentence's</text>
+  <text x="386" y="572" class="t">audio starts, so it goes straight to the first pose.</text>
+  <text x="386" y="598" class="mono">frameAt(now) → { pose, file, leaving }</text>
+
+  <path d="M560 356 L560 408" class="line" marker-end="url(#arrow)"/>
+  <text x="568" y="388" class="lbl">beats</text>
+  <path d="M320 510 L368 510" class="line" marker-end="url(#arrow)"/>
+  <path d="M180 356 L180 380 L470 380 L470 408" class="line" marker-end="url(#arrow)"/>
+  <text x="190" y="374" class="lbl">base pose</text>
+
+  <!-- Stage -->
+  <rect x="790" y="410" width="480" height="200" rx="10" fill="#fff4e5" stroke="#e0992f" stroke-width="1.6"/>
+  <text x="806" y="434" class="h">The stage (App.tsx + styles.css)</text>
+  <rect x="806" y="448" width="448" height="146" rx="8" fill="#ffffff" stroke="#e0992f" stroke-dasharray="5 4"/>
+  <text x="818" y="468" class="mono">.character-rig</text>
+  <text x="944" y="468" class="t">boils (tiny stepped wobble)</text>
+  <rect x="822" y="478" width="416" height="106" rx="8" fill="#fffaf2" stroke="#e0992f" stroke-dasharray="5 4"/>
+  <text x="834" y="498" class="mono">.character-shot</text>
+  <text x="964" y="498" class="t">moves: side, height, size</text>
+  <rect x="838" y="508" width="384" height="66" rx="8" fill="#ffffff" stroke="#e0992f" stroke-dasharray="5 4"/>
+  <text x="850" y="528" class="mono">.character-stack</text>
+  <text x="986" y="528" class="t">squash on a loop frame</text>
+  <text x="850" y="548" class="t">11 &lt;img&gt; always loaded; one is active (visible),</text>
+  <text x="850" y="565" class="t">the one before it is "leaving" (fading out).</text>
+
+  <path d="M750 510 L788 510" class="line" marker-end="url(#arrow)"/>
+
+  <!-- Effects row -->
+
+  <rect x="40" y="676" width="295" height="140" rx="10" fill="#fdeef1" stroke="#b0405a" stroke-width="1.6"/>
+  <text x="56" y="700" class="h">New pose: morph</text>
+  <text x="56" y="722" class="t">The new drawing fades in on top (160 ms)</text>
+  <text x="56" y="740" class="t">while the old one fades out underneath:</text>
+  <text x="56" y="758" class="t">a quick dissolve instead of a hard cut.</text>
+  <text x="56" y="784" class="mono">data-leaving · morph-in / morph-out</text>
+  <text x="56" y="802" class="mono">styles.css</text>
+
+  <rect x="350" y="676" width="295" height="140" rx="10" fill="#fdeef1" stroke="#b0405a" stroke-width="1.6"/>
+  <text x="366" y="700" class="h">New pose: move</text>
+  <text x="366" y="722" class="t">He glides (260 ms) to a new spot: always the</text>
+  <text x="366" y="740" class="t">other side of centre (4 to 9%), a little up or</text>
+  <text x="366" y="758" class="t">down, and 0.9x to 1.08x size, so it reads as</text>
+  <text x="366" y="776" class="t">stepping closer or further. Home when done.</text>
+  <text x="366" y="802" class="mono">placement.ts · nextPlacement()</text>
+
+  <rect x="660" y="676" width="295" height="140" rx="10" fill="#eef4ff" stroke="#4a7bd0" stroke-width="1.6"/>
+  <text x="676" y="700" class="h">Next frame of the same pose: snap</text>
+  <text x="676" y="722" class="t">Inside a wave or nod, drawings swap</text>
+  <text x="676" y="740" class="t">instantly with a one-step squash, like a</text>
+  <text x="676" y="758" class="t">puppet set down. No dissolve, no move:</text>
+  <text x="676" y="776" class="t">that keeps the stop-motion feel.</text>
+  <text x="676" y="802" class="mono">useStopMotion.ts · popRef</text>
+
+  <rect x="970" y="676" width="300" height="140" rx="10" fill="#f2f2f2" stroke="#8c959f" stroke-width="1.6"/>
+  <text x="986" y="700" class="h">Always: boil</text>
+  <text x="986" y="722" class="t">The whole rig wobbles a fraction of a pixel,</text>
+  <text x="986" y="740" class="t">held for a few frames at a time, so even a</text>
+  <text x="986" y="758" class="t">held drawing looks hand-made.</text>
+  <text x="986" y="784" class="t">Reduced motion turns off all four.</text>
+  <text x="986" y="802" class="mono">@keyframes boil</text>
+
+  <path d="M1030 610 L1030 640 L187 640 L187 674" class="line" marker-end="url(#arrow)"/>
+  <path d="M497 640 L497 674" class="line" marker-end="url(#arrow)"/>
+  <path d="M807 640 L807 674" class="line" marker-end="url(#arrow)"/>
+  <path d="M1120 640 L1120 674" class="line" marker-end="url(#arrow)"/>
+</svg>

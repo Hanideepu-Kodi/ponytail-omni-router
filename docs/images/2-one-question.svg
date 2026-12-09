@@ -1,0 +1,149 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1300 1010" width="1300" height="1010" font-family="Segoe UI, -apple-system, Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#3b3f46"/>
+    </marker>
+    <style>
+      .title { font-size: 24px; font-weight: 700; fill: #1f2328; }
+      .sub { font-size: 14px; fill: #57606a; }
+      .hc { font-size: 15px; font-weight: 700; fill: #1f2328; text-anchor: middle; }
+      .tc { font-size: 12px; fill: #57606a; text-anchor: middle; }
+      .t { font-size: 12.5px; fill: #2f343b; }
+      .b { font-size: 12.5px; fill: #1f2328; font-weight: 700; }
+      .lbl { font-size: 12.5px; fill: #1f2328; font-weight: 600; text-anchor: middle; }
+      .num { font-size: 12px; font-weight: 700; fill: #ffffff; text-anchor: middle; }
+      .state { font-size: 11.5px; font-weight: 700; fill: #8a2c43; }
+      .life { stroke: #8c959f; stroke-width: 1.4; stroke-dasharray: 5 5; }
+      .call { stroke: #3b3f46; stroke-width: 1.8; fill: none; }
+      .back { stroke: #3b3f46; stroke-width: 1.8; fill: none; stroke-dasharray: 7 4; }
+    </style>
+  </defs>
+
+  <rect width="1300" height="1010" fill="#ffffff"/>
+  <text x="30" y="40" class="title">The life of one question</text>
+  <text x="30" y="64" class="sub">From you speaking to Ponytail answering. Time runs downward. Solid arrows are requests, dashed arrows are what comes back. Red text is the agent state.</text>
+
+  <!-- Lane heads -->
+  <rect x="40" y="86" width="150" height="54" rx="10" fill="#fff4e5" stroke="#e0992f" stroke-width="1.6"/>
+  <text x="115" y="111" class="hc">You</text>
+  <text x="115" y="129" class="tc">mic and speakers</text>
+
+  <rect x="290" y="86" width="260" height="54" rx="10" fill="#eef4ff" stroke="#4a7bd0" stroke-width="1.6"/>
+  <text x="420" y="111" class="hc">Renderer (window)</text>
+  <text x="420" y="129" class="tc">src/</text>
+
+  <rect x="640" y="86" width="240" height="54" rx="10" fill="#fdeef1" stroke="#b0405a" stroke-width="1.6"/>
+  <text x="760" y="111" class="hc">Main process</text>
+  <text x="760" y="129" class="tc">electron/</text>
+
+  <rect x="935" y="86" width="150" height="54" rx="10" fill="#e9f7ef" stroke="#2f9e62" stroke-width="1.6"/>
+  <text x="1010" y="111" class="hc">FreeLLMAPI</text>
+  <text x="1010" y="129" class="tc">then Groq / Google</text>
+
+  <rect x="1125" y="86" width="150" height="54" rx="10" fill="#e9f7ef" stroke="#2f9e62" stroke-width="1.6"/>
+  <text x="1200" y="111" class="hc">Voice server</text>
+  <text x="1200" y="129" class="tc">Chatterbox-Turbo</text>
+
+  <!-- Lifelines -->
+  <line x1="115" y1="140" x2="115" y2="900" class="life"/>
+  <line x1="420" y1="140" x2="420" y2="900" class="life"/>
+  <line x1="760" y1="140" x2="760" y2="900" class="life"/>
+  <line x1="1010" y1="140" x2="1010" y2="900" class="life"/>
+  <line x1="1200" y1="140" x2="1200" y2="900" class="life"/>
+
+  <!-- 1 you talk -->
+  <path d="M115 172 L418 172" class="call" marker-end="url(#arrow)"/>
+  <circle cx="150" cy="160" r="10" fill="#3b3f46"/><text x="150" y="164" class="num">1</text>
+  <text x="275" y="164" class="lbl">you talk</text>
+
+  <!-- 2 STT note -->
+  <rect x="272" y="186" width="296" height="84" rx="8" fill="#eef4ff" stroke="#4a7bd0"/>
+  <circle cx="288" cy="203" r="10" fill="#4a7bd0"/><text x="288" y="207" class="num">2</text>
+  <text x="304" y="207" class="b">Hear and transcribe</text>
+  <text x="284" y="226" class="t">vad.ts finds where your speech starts and stops.</text>
+  <text x="284" y="243" class="t">stt.worker.ts (Whisper) writes it down as you go;</text>
+  <text x="284" y="260" class="t">stabilize.ts keeps the live text from flickering.</text>
+  <text x="580" y="210" class="state">listening</text>
+  <text x="580" y="250" class="state">transcribing</text>
+
+  <!-- 3 chat call -->
+  <path d="M420 300 L758 300" class="call" marker-end="url(#arrow)"/>
+  <circle cx="455" cy="288" r="10" fill="#3b3f46"/><text x="455" y="292" class="num">3</text>
+  <text x="600" y="292" class="lbl">chat(messages, screen?, folder?)</text>
+  <text x="600" y="318" class="tc">through the preload bridge</text>
+  <text x="408" y="294" class="state" text-anchor="end">thinking</text>
+  <text x="408" y="310" class="t" font-size="11.5" text-anchor="end">(think pose)</text>
+
+  <!-- 4 main note -->
+  <rect x="584" y="334" width="352" height="116" rx="8" fill="#fdeef1" stroke="#b0405a"/>
+  <circle cx="600" cy="351" r="10" fill="#b0405a"/><text x="600" y="355" class="num">4</text>
+  <text x="616" y="355" class="b">Build the request</text>
+  <text x="596" y="374" class="t">conversation.cjs checks the messages. At the same time,</text>
+  <text x="596" y="391" class="t">screenCapture grabs the screen (if Screen is on) and</text>
+  <text x="596" y="408" class="t">projectReader reads the file list plus the files you</text>
+  <text x="596" y="425" class="t">named or edited lately. contextMessage attaches both;</text>
+  <text x="596" y="442" class="t">persona.cjs puts the system prompt first.</text>
+
+  <!-- 5 to FreeLLMAPI -->
+  <path d="M760 474 L1008 474" class="call" marker-end="url(#arrow)"/>
+  <circle cx="795" cy="462" r="10" fill="#3b3f46"/><text x="795" y="466" class="num">5</text>
+  <text x="895" y="466" class="lbl">POST /chat/completions</text>
+  <text x="885" y="490" class="tc">vision model if there's a screenshot</text>
+
+  <!-- 6 stream back -->
+  <path d="M1010 522 L762 522" class="back" marker-end="url(#arrow)"/>
+  <circle cx="975" cy="510" r="10" fill="#3b3f46"/><text x="975" y="514" class="num">6</text>
+  <text x="878" y="514" class="lbl">answer streams back</text>
+  <text x="885" y="538" class="tc">in small pieces (SSE)</text>
+
+  <!-- 7 chunks to renderer -->
+  <path d="M760 566 L422 566" class="back" marker-end="url(#arrow)"/>
+  <circle cx="725" cy="554" r="10" fill="#3b3f46"/><text x="725" y="558" class="num">7</text>
+  <text x="590" y="558" class="lbl">llm:chunk events</text>
+  <text x="590" y="582" class="tc">stream.cjs keeps only the answer text</text>
+
+  <!-- 8 parse note -->
+  <rect x="272" y="596" width="296" height="100" rx="8" fill="#eef4ff" stroke="#4a7bd0"/>
+  <circle cx="288" cy="613" r="10" fill="#4a7bd0"/><text x="288" y="617" class="num">8</text>
+  <text x="304" y="617" class="b">Split the answer</text>
+  <text x="284" y="636" class="t">protocol.ts: &lt;say&gt; is spoken, &lt;show&gt; (code,</text>
+  <text x="284" y="653" class="t">math) appears in the chat. speech.ts hands over</text>
+  <text x="284" y="670" class="t">each sentence the moment it's complete, with</text>
+  <text x="284" y="687" class="t">its [gesture] cues. No waiting for the whole reply.</text>
+
+  <!-- 9 synthesize -->
+  <path d="M420 722 L758 722" class="call" marker-end="url(#arrow)"/>
+  <circle cx="455" cy="710" r="10" fill="#3b3f46"/><text x="455" y="714" class="num">9</text>
+  <text x="600" y="714" class="lbl">synthesize(sentence)</text>
+  <text x="600" y="738" class="tc">one at a time, in order</text>
+  <path d="M760 722 L1198 722" class="call" marker-end="url(#arrow)"/>
+  <text x="1100" y="714" class="lbl">POST /synthesize</text>
+
+  <!-- 10 audio back -->
+  <path d="M1200 766 L762 766" class="back" marker-end="url(#arrow)"/>
+  <circle cx="1036" cy="754" r="10" fill="#3b3f46"/><text x="1036" y="758" class="num">10</text>
+  <text x="1112" y="758" class="lbl">WAV audio, 24 kHz</text>
+  <path d="M760 766 L422 766" class="back" marker-end="url(#arrow)"/>
+  <text x="590" y="758" class="lbl">samples</text>
+
+  <!-- 11 play note -->
+  <rect x="272" y="782" width="296" height="84" rx="8" fill="#eef4ff" stroke="#4a7bd0"/>
+  <circle cx="288" cy="799" r="10" fill="#4a7bd0"/><text x="288" y="803" class="num">11</text>
+  <text x="304" y="803" class="b">Play and animate</text>
+  <text x="284" y="822" class="t">playbackScheduler plays sentences back to back.</text>
+  <text x="284" y="839" class="t">As each starts, the character gets its words and</text>
+  <text x="284" y="856" class="t">length and changes pose on the beat (diagram 3).</text>
+  <text x="580" y="826" class="state">speaking</text>
+
+  <!-- 12 to you -->
+  <path d="M420 888 L117 888" class="call" marker-end="url(#arrow)"/>
+  <circle cx="385" cy="876" r="10" fill="#3b3f46"/><text x="385" y="880" class="num">12</text>
+  <text x="250" y="880" class="lbl">you hear and see the answer</text>
+  <text x="580" y="892" class="state">idle when done</text>
+
+  <!-- Footnotes -->
+  <rect x="40" y="918" width="1235" height="78" rx="10" fill="#fafbfc" stroke="#8c959f"/>
+  <text x="56" y="942" class="b">While this happens</text>
+  <text x="56" y="962" class="t">Steps 9 to 11 overlap: sentence 1 plays while sentence 2 is still being made, so he starts talking after the first sentence, not the whole reply.</text>
+  <text x="56" y="980" class="t">If the voice server is down or slow, ttsClient switches to Kokoro inside the window (no server needed). In hands-free mode, talking over him (bargeIn.ts) stops him and he listens.</text>
+</svg>

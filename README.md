@@ -4,6 +4,9 @@ on (your screen and your source files), works out what you are trying to do, and
 answers the way a colleague would: short and to the point. It is strictly
 read-only: the app has no ability to write, edit, create, or delete files.
 
+**How it works:** see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for diagrams
+of every part, how a question flows through them, and how the character moves.
+
 ## Model endpoint
 
 The app talks to any OpenAI-compatible endpoint. The default is the

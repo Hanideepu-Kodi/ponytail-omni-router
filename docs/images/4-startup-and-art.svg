@@ -1,0 +1,143 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1300 700" width="1300" height="700" font-family="Segoe UI, -apple-system, Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#3b3f46"/>
+    </marker>
+    <style>
+      .title { font-size: 24px; font-weight: 700; fill: #1f2328; }
+      .sec { font-size: 18px; font-weight: 700; fill: #1f2328; }
+      .sub { font-size: 14px; fill: #57606a; }
+      .h { font-size: 15px; font-weight: 700; fill: #1f2328; }
+      .t { font-size: 12.5px; fill: #2f343b; }
+      .lbl { font-size: 12px; fill: #1f2328; font-weight: 600; }
+      .mono { font-family: Consolas, Menlo, monospace; font-size: 12px; fill: #57606a; }
+      .cmd { font-family: Consolas, Menlo, monospace; font-size: 13px; fill: #1f2328; font-weight: 700; }
+      .line { stroke: #3b3f46; stroke-width: 1.8; fill: none; }
+    </style>
+  </defs>
+
+  <rect width="1300" height="700" fill="#ffffff"/>
+  <text x="30" y="40" class="title">Starting the app, and making the pose art</text>
+
+  <!-- Startup -->
+  <text x="30" y="80" class="sec">npm run dev</text>
+  <text x="150" y="80" class="sub">starts three things side by side (concurrently). FreeLLMAPI is started separately.</text>
+
+  <rect x="40" y="100" width="180" height="200" rx="10" fill="#fff4e5" stroke="#e0992f" stroke-width="1.6"/>
+  <text x="56" y="126" class="h">You</text>
+  <text x="56" y="150" class="cmd">npm run dev</text>
+  <text x="56" y="178" class="t">Settings come from</text>
+  <text x="56" y="195" class="mono">.env.local</text>
+  <text x="56" y="214" class="t">(copy .env.example):</text>
+  <text x="56" y="234" class="mono">LLM_BASE_URL</text>
+  <text x="56" y="250" class="mono">LLM_MODEL</text>
+  <text x="56" y="266" class="mono">LLM_VISION_MODEL</text>
+  <text x="56" y="282" class="mono">VOICE_SERVER_URL</text>
+
+  <rect x="290" y="100" width="290" height="58" rx="10" fill="#eef4ff" stroke="#4a7bd0" stroke-width="1.6"/>
+  <text x="306" y="124" class="h">web: Vite dev server</text>
+  <text x="306" y="146" class="t">serves the window's code at :5173</text>
+
+  <rect x="290" y="172" width="290" height="58" rx="10" fill="#e9f7ef" stroke="#2f9e62" stroke-width="1.6"/>
+  <text x="306" y="196" class="h">voice: scripts/voice-server.mjs</text>
+  <text x="306" y="218" class="t">runs server.py if its Python venv exists</text>
+
+  <rect x="290" y="244" width="290" height="58" rx="10" fill="#fdeef1" stroke="#b0405a" stroke-width="1.6"/>
+  <text x="306" y="268" class="h">app: electron .</text>
+  <text x="306" y="290" class="t">waits for :5173, then opens the window</text>
+
+  <path d="M220 200 L250 200 L250 129 L288 129" class="line" marker-end="url(#arrow)"/>
+  <path d="M250 200 L288 200" class="line" marker-end="url(#arrow)"/>
+  <path d="M250 200 L250 273 L288 273" class="line" marker-end="url(#arrow)"/>
+
+  <rect x="640" y="172" width="300" height="74" rx="10" fill="#e9f7ef" stroke="#2f9e62" stroke-width="1.6"/>
+  <text x="656" y="196" class="h">Voice server ready (~17 s)</text>
+  <text x="656" y="216" class="t">Chatterbox loads onto the GPU, :31480.</text>
+  <text x="656" y="234" class="t">No venv? It skips quietly.</text>
+  <path d="M580 201 L638 201" class="line" marker-end="url(#arrow)"/>
+
+  <rect x="640" y="262" width="300" height="74" rx="10" fill="#fdeef1" stroke="#b0405a" stroke-width="1.6"/>
+  <text x="656" y="286" class="h">Window checks the voice</text>
+  <text x="656" y="306" class="t">Every 5 s until it's ready; uses the basic</text>
+  <text x="656" y="324" class="t">Kokoro voice until then.</text>
+  <path d="M580 273 L610 273 L610 299 L638 299" class="line" marker-end="url(#arrow)"/>
+  <path d="M790 246 L790 260" class="line" marker-end="url(#arrow)"/>
+
+  <rect x="1000" y="100" width="270" height="236" rx="10" fill="#f2f2f2" stroke="#8c959f" stroke-width="1.6"/>
+  <text x="1016" y="126" class="h">FreeLLMAPI (separate)</text>
+  <text x="1016" y="148" class="t">Its own project, started on its own.</text>
+  <text x="1016" y="168" class="t">Listens on 127.0.0.1:31415 and holds</text>
+  <text x="1016" y="186" class="t">the provider API keys, so the app</text>
+  <text x="1016" y="204" class="t">never sees them.</text>
+  <text x="1016" y="228" class="t">The app shows the model name in the</text>
+  <text x="1016" y="246" class="t">top-right corner when it can reach it,</text>
+  <text x="1016" y="264" class="t">and "Model offline" when it can't.</text>
+  <text x="1016" y="290" class="t">Any OpenAI-compatible URL on</text>
+  <text x="1016" y="308" class="t">loopback works instead.</text>
+
+  <!-- Art pipeline -->
+  <line x1="30" y1="372" x2="1270" y2="372" stroke="#d0d7de" stroke-width="1.2"/>
+  <text x="30" y="410" class="sec">Making pose art</text>
+  <text x="185" y="410" class="sub">How the 11 drawings were made, and how to add a new one. Details in assets/character/SPRITE.md.</text>
+
+  <rect x="40" y="432" width="220" height="220" rx="10" fill="#fff4e5" stroke="#e0992f" stroke-width="1.6"/>
+  <text x="56" y="458" class="h">1. Base drawing</text>
+  <text x="56" y="480" class="t">Gemini, image mode, 3:4.</text>
+  <text x="56" y="498" class="t">Head to mid-thigh, front</text>
+  <text x="56" y="516" class="t">on, centred, on flat bright</text>
+  <text x="56" y="534" class="t">green.</text>
+  <text x="56" y="560" class="mono">assets/character/</text>
+  <text x="56" y="576" class="mono">ponytail-base.jpeg</text>
+  <text x="56" y="602" class="t">The source of truth for</text>
+  <text x="56" y="620" class="t">how he looks.</text>
+
+  <rect x="290" y="432" width="220" height="220" rx="10" fill="#fff4e5" stroke="#e0992f" stroke-width="1.6"/>
+  <text x="306" y="458" class="h">2. One image per pose</text>
+  <text x="306" y="480" class="t">Same chat, from the base:</text>
+  <text x="306" y="498" class="t">"Same character, same</text>
+  <text x="306" y="516" class="t">framing, green background.</text>
+  <text x="306" y="534" class="t">Change only the pose: ..."</text>
+  <text x="306" y="560" class="t">Download each one, named</text>
+  <text x="306" y="578" class="mono">&lt;pose&gt;_&lt;frame&gt;.jpeg</text>
+  <text x="306" y="604" class="t">e.g. wave_1, wave_2,</text>
+  <text x="306" y="622" class="t">thumbs_up_1</text>
+
+  <rect x="540" y="432" width="240" height="220" rx="10" fill="#e9f7ef" stroke="#2f9e62" stroke-width="1.6"/>
+  <text x="556" y="458" class="h">3. Import</text>
+  <text x="556" y="480" class="cmd">npm run poses:import</text>
+  <text x="556" y="498" class="cmd">  -- &lt;folder&gt;</text>
+  <text x="556" y="522" class="t">import_gemini_poses.py:</text>
+  <text x="556" y="542" class="t">• keys out the green</text>
+  <text x="556" y="560" class="t">• removes green fringe</text>
+  <text x="556" y="578" class="t">• scales to 1152 x 1536</text>
+  <text x="556" y="596" class="t">• saves WebP with transparency</text>
+  <text x="556" y="620" class="t">--sheet out.png makes a</text>
+  <text x="556" y="638" class="t">contact sheet to check them</text>
+
+  <rect x="810" y="432" width="210" height="220" rx="10" fill="#eef4ff" stroke="#4a7bd0" stroke-width="1.6"/>
+  <text x="826" y="458" class="h">4. In the app</text>
+  <text x="826" y="480" class="mono">assets/character/poses/</text>
+  <text x="826" y="498" class="mono">  &lt;pose&gt;_&lt;frame&gt;.webp</text>
+  <text x="826" y="522" class="t">served at</text>
+  <text x="826" y="540" class="mono">/character/poses/...</text>
+  <text x="826" y="566" class="t">poseClips.ts says which</text>
+  <text x="826" y="584" class="t">files make each pose and</text>
+  <text x="826" y="602" class="t">how long each shows.</text>
+
+  <rect x="1050" y="432" width="220" height="220" rx="10" fill="#fff8e6" stroke="#c99400" stroke-width="1.6"/>
+  <text x="1066" y="458" class="h">5. Checked by tests</text>
+  <text x="1066" y="480" class="cmd">npm run check</text>
+  <text x="1066" y="504" class="t">fails if a pose file is</text>
+  <text x="1066" y="522" class="t">missing, or if the gesture</text>
+  <text x="1066" y="540" class="t">list in persona.cjs (what</text>
+  <text x="1066" y="558" class="t">the model may cue) and</text>
+  <text x="1066" y="576" class="t">gestures.ts (what the</text>
+  <text x="1066" y="594" class="t">window can show) differ.</text>
+
+  <path d="M260 542 L288 542" class="line" marker-end="url(#arrow)"/>
+  <path d="M510 542 L538 542" class="line" marker-end="url(#arrow)"/>
+  <path d="M780 542 L808 542" class="line" marker-end="url(#arrow)"/>
+  <path d="M1020 542 L1048 542" class="line" marker-end="url(#arrow)"/>
+
+  <text x="40" y="682" class="t" fill="#57606a">The previous character's art is kept in assets/character/retired/ for history; nothing loads it.</text>
+</svg>
