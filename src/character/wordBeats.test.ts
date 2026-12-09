@@ -2,7 +2,10 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { MIN_BEAT_GAP_MS, planWordBeats, splitWords, startCarry, TALK_POSES } from "./wordBeats.ts";
 
-const plan = (text: string, msPerWord = 300, gestures: never[] | string[] = [], carry = startCarry()) =>
+/** A sentence in the middle of a reply (the reply's opening is tested on its own). */
+const midReply = () => ({ ...startCarry(), opening: false });
+
+const plan = (text: string, msPerWord = 300, gestures: never[] | string[] = [], carry = midReply()) =>
   planWordBeats({
     words: splitWords(text),
     durationMs: splitWords(text).length * msPerWord,
@@ -44,8 +47,23 @@ test("a sentence ending carries over: the next sentence opens on a new pose", ()
   assert.equal(second.beats[0]?.atMs, 0);
 });
 
-test("the first words of a reply don't trigger a change on their own", () => {
+test("words mid-reply don't trigger a change before a pause or 5 words", () => {
   assert.equal(plan("Hi there").beats.length, 0);
+});
+
+test("a reply opens on a talking pose at its first word", () => {
+  const opening = plan("Flaky tests usually depend on timing", 300, [], startCarry());
+  assert.equal(opening.beats[0].atMs, 0);
+  assert.equal(opening.beats[0].talk, true);
+  assert.equal(opening.carry.opening, false);
+});
+
+test("a cued gesture opens the reply instead of a talking pose", () => {
+  const { beats } = plan("Hi there", 300, ["wave"], startCarry());
+  assert.deepEqual(
+    beats.map((beat) => [beat.atMs, beat.pose]),
+    [[0, "wave"]],
+  );
 });
 
 test("cued gestures take the first beats, talking poses fill the rest", () => {
@@ -59,8 +77,24 @@ test("cued gestures take the first beats, talking poses fill the rest", () => {
   }
 });
 
+test("talking beats use every pose but the wave, and never repeat within two changes", () => {
+  let carry = midReply();
+  const poses: string[] = [];
+  for (let i = 0; i < 60; i += 1) {
+    const result = plan("a b, c d. e f g h i j k l", 300, [], carry);
+    poses.push(...result.beats.map((beat) => beat.pose));
+    carry = result.carry;
+  }
+  assert.deepEqual(new Set(poses), new Set(TALK_POSES));
+  assert.ok(!poses.includes("wave"));
+  for (let i = 2; i < poses.length; i += 1) {
+    assert.notEqual(poses[i], poses[i - 1]);
+    assert.notEqual(poses[i], poses[i - 2]);
+  }
+});
+
 test("never repeats the same pose on consecutive beats", () => {
-  let carry = startCarry();
+  let carry = midReply();
   const poses: string[] = [];
   for (let i = 0; i < 12; i += 1) {
     const result = plan("a b, c d. e f g h i j k l", 300, [], carry);

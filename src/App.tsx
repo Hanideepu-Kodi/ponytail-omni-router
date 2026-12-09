@@ -15,6 +15,7 @@ import {
 } from "@phosphor-icons/react";
 import { displaySay, startChatTurn, type ChatMessage } from "./chat/chatClient";
 import { useStopMotion } from "./character/useStopMotion";
+import { placementTransform } from "./character/placement";
 import { ReplyMarkdown } from "./reply/ReplyMarkdown";
 import { settleAgentState, stateLabels, type AgentState, type VoiceMode } from "./state/agentState";
 import { useSttClient } from "./stt/sttClient";
@@ -305,10 +306,19 @@ export default function App() {
 
           <div className="character-frame" aria-hidden="true">
             <div className="character-rig">
-              <div className="character-stack" ref={stopMotion.popRef}>
-                {stopMotion.files.map((file) => (
-                  <img key={file} src={file} alt="" className="character" data-active={file === stopMotion.file} />
-                ))}
+              <div className="character-shot" style={{ transform: placementTransform(stopMotion.placement) }}>
+                <div className="character-stack" ref={stopMotion.popRef} data-morph={Boolean(stopMotion.leaving)}>
+                  {stopMotion.files.map((file) => (
+                    <img
+                      key={file}
+                      src={file}
+                      alt=""
+                      className="character"
+                      data-active={file === stopMotion.file}
+                      data-leaving={file === stopMotion.leaving && file !== stopMotion.file}
+                    />
+                  ))}
+                </div>
               </div>
             </div>
           </div>

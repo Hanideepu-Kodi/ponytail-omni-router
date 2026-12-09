@@ -6,6 +6,12 @@ import { allPoseFiles, basePoseFor, POSE_CLIPS } from "./poseClips";
 import { clipPlayMs, createPoseSequencer, type PoseFrameState } from "./poseSequencer";
 import { planWordBeats, splitWords, startCarry, type Beat, type BeatCarry } from "./wordBeats";
 import type { SentenceAudio } from "../tts/ttsClient";
+import { HOME, nextPlacement, type Placement } from "./placement";
+
+/** The drawing on screen, plus the one dissolving away when the pose just changed. */
+type ViewFrame = PoseFrameState & { leaving?: string };
+
+const prefersReducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /** Every drawing stays mounted (and decoded); only the current one is visible, so swaps never blank. */
 const POSE_FILES = allPoseFiles();
@@ -13,9 +19,12 @@ const POSE_FILES = allPoseFiles();
 /** Longest a cued gesture holds before the next one in the same sentence plays. */
 const MAX_HOLD_BETWEEN_CUES_MS = 700;
 
+
 export function useStopMotion(state: AgentState) {
   const sequencerRef = useRef(createPoseSequencer(POSE_CLIPS, basePoseFor(state)));
-  const [frame, setFrame] = useState<PoseFrameState>(() => sequencerRef.current.frameAt(performance.now()));
+  const [frame, setFrame] = useState<ViewFrame>(() => sequencerRef.current.frameAt(performance.now()));
+  const [placement, setPlacement] = useState<Placement>(HOME);
+  const lastPoseRef = useRef(frame.pose);
   const timerRef = useRef<number | undefined>(undefined);
   const queuedRef = useRef<number[]>([]);
 
@@ -23,7 +32,13 @@ export function useStopMotion(state: AgentState) {
     window.clearTimeout(timerRef.current);
     const now = performance.now();
     const next = sequencerRef.current.frameAt(now);
-    setFrame((previous) => (previous.key === next.key ? previous : next));
+    setFrame((previous) => {
+      if (previous.key === next.key) return previous;
+      // A new pose dissolves in over the old drawing; frames within one pose
+      // (the wave and nod loops) stay crisp stop-motion swaps.
+      const morph = next.pose !== previous.pose && next.file !== previous.file;
+      return { ...next, leaving: morph ? previous.file : undefined };
+    });
     if (Number.isFinite(next.nextChangeAt)) {
       timerRef.current = window.setTimeout(refresh, Math.max(10, next.nextChangeAt - now));
     }
@@ -34,8 +49,11 @@ export function useStopMotion(state: AgentState) {
   /** Pending beats of the sentence being spoken; dropped when speech ends or is cut off. */
   const speechBeatsRef = useRef<number[]>([]);
   useEffect(() => {
-    sequencerRef.current.setBase(basePoseFor(state), performance.now());
+    // "Speaking" is set a moment (sometimes seconds) before the first
+    // sentence's audio starts; the thinking pose stays until then, and
+    // speakSentence switches the base when that audio and its pose begin.
     if (state !== "speaking") {
+      sequencerRef.current.setBase(basePoseFor(state), performance.now());
       carryRef.current = startCarry();
       speechBeatsRef.current.forEach((id) => window.clearTimeout(id));
       speechBeatsRef.current = [];
@@ -44,11 +62,22 @@ export function useStopMotion(state: AgentState) {
     refresh();
   }, [state, refresh]);
 
-  // Each new drawing lands with a one-step squash, like a puppet set down.
+  // While he talks, each new pose moves him to a new spot on the stage
+  // (side, height, closer or further); otherwise he stands at home.
+  useEffect(() => {
+    const changed = frame.pose !== lastPoseRef.current;
+    lastPoseRef.current = frame.pose;
+    if (prefersReducedMotion()) return;
+    if (state !== "speaking") setPlacement(HOME);
+    else if (changed) setPlacement((previous) => nextPlacement(previous));
+  }, [frame.key, frame.pose, state]);
+
+  // A swap within a pose lands with a one-step squash, like a puppet set down.
+  // (A new pose dissolves and moves instead.)
   const popRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const element = popRef.current;
-    if (!element || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (!element || frame.leaving || prefersReducedMotion()) return;
     element.animate(
       [
         { transform: "scale(1.012, 0.99) translateY(0.3%)" },
@@ -109,6 +138,8 @@ export function useStopMotion(state: AgentState) {
   /** A sentence started playing: its cued gestures, then a pose change every few words or at punctuation. */
   const speakSentence = useCallback(
     (sentence: SentenceAudio) => {
+      // Audio has started: talking is the base now (the beats below cover it).
+      sequencerRef.current.setBase(basePoseFor("speaking"), performance.now());
       const plan = planWordBeats({
         words: splitWords(sentence.text),
         durationMs: sentence.durationMs,
@@ -121,5 +152,14 @@ export function useStopMotion(state: AgentState) {
     [schedule],
   );
 
-  return { pose: frame.pose, file: frame.file, files: POSE_FILES, popRef, cue, speakSentence };
+  return {
+    pose: frame.pose,
+    file: frame.file,
+    leaving: frame.leaving,
+    placement,
+    files: POSE_FILES,
+    popRef,
+    cue,
+    speakSentence,
+  };
 }

@@ -1,18 +1,25 @@
 # Character: stop-motion pose contract
 
 Ponytail is animated like a PNGtuber or paper stop-motion puppet: each pose is
-a complete drawing, swapped instantly. Nothing is tweened, there is no lip-sync,
-and the mouth never moves to the audio. Life comes from three things:
+a complete drawing. There is no lip-sync, and the mouth never moves to the
+audio. Life comes from these things:
 
-1. **Pose swaps** cued by the reply (`[point]`, `[shrug]`, ...) at the moment the
-   sentence's audio starts. While he talks, the drawing also changes every 5
-   spoken words, or sooner at a punctuation mark, cycling through the talking
-   poses (point, shrug, think, neutral) and never repeating one back to back
-   (`src/character/wordBeats.ts`).
-2. **Short drawn loops** for gestures that move (wave = 2 drawings, nod = 2).
-3. **Boil**: the whole rig wobbles a fraction of a pixel, held for a few frames
-   at a time, so even a held drawing feels hand-made. Every pose change also
-   lands with a one-step squash. Both are off under reduced motion.
+1. **Pose changes** cued by the reply (`[point]`, `[shrug]`, ...) at the moment
+   the sentence's audio starts. While he talks, the drawing also changes every
+   5 spoken words, or sooner at a punctuation mark, picking at random from
+   every pose except the wave (kept for hello/goodbye), never repeating one
+   within two changes (`src/character/wordBeats.ts`). A reply opens on a pose
+   at its first word, straight from the thinking pose.
+2. **Morph and move:** a new pose dissolves in over the old one (160 ms) while
+   the whole character glides (260 ms) to a new spot: the other side of
+   centre, a little up or down, closer or further (`src/character/placement.ts`).
+   When he stops talking he glides home to centre. Frames within one pose
+   (the wave and nod loops) stay crisp stop-motion swaps with no move.
+3. **Short drawn loops** for gestures that move (wave = 2 drawings, nod = 2).
+4. **Boil**: the whole rig wobbles a fraction of a pixel, held for a few frames
+   at a time, so even a held drawing feels hand-made. Each frame swap within a
+   pose lands with a one-step squash. All motion (boil, squash, morph and
+   move) is off under reduced motion.
 
 ## Identity
 

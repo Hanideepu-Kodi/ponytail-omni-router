@@ -180,9 +180,10 @@ button:disabled {
   width: 100%;
 }
 
-/* Stop-motion: drawings swap instantly. The rig "boils" (a tiny hand-made
-   wobble held for a few frames at a time), and each new drawing lands with a
-   one-step pop. Both are stepped, never tweened. */
+/* Stop-motion: frames within a pose swap instantly and land with a one-step
+   pop. The rig "boils" (a tiny hand-made wobble held for a few frames at a
+   time). A new pose is different: it dissolves in over the old drawing while
+   the "camera" glides to a new spot (.character-shot), for depth. */
 .character-rig {
   animation: boil 1s steps(1, end) infinite;
 }
@@ -190,6 +191,14 @@ button:disabled {
 .state-offline .character-rig,
 .state-error .character-rig {
   animation-duration: 2s;
+}
+
+.character-shot {
+  height: 100%;
+  transform-origin: 50% 30%;
+  transition: transform 260ms cubic-bezier(0.2, 0.9, 0.25, 1);
+  width: 100%;
+  will-change: transform;
 }
 
 .character-stack {
@@ -207,6 +216,19 @@ button:disabled {
 
 .character-stack .character[data-active="true"] {
   visibility: visible;
+  z-index: 2;
+}
+
+/* Quick morph between poses: the new drawing fades and settles in on top
+   while the old one fades out underneath. */
+.character-stack[data-morph="true"] .character[data-active="true"] {
+  animation: morph-in 160ms ease-out;
+}
+
+.character-stack .character[data-leaving="true"] {
+  animation: morph-out 160ms ease-in forwards;
+  visibility: visible;
+  z-index: 1;
 }
 
 .state-error .character,
@@ -474,6 +496,20 @@ textarea::placeholder {
 }
 
 
+@keyframes morph-in {
+  from {
+    opacity: 0;
+    transform: scale(0.975) translateY(0.6%);
+  }
+}
+
+@keyframes morph-out {
+  to {
+    opacity: 0;
+    transform: scale(1.015);
+  }
+}
+
 @keyframes recording-pulse {
   0%, 100% { opacity: 1; }
   50% { opacity: 0.55; }
@@ -481,8 +517,17 @@ textarea::placeholder {
 
 
 @media (prefers-reduced-motion: reduce) {
-  .character-rig {
+  .character-rig,
+  .character-stack .character {
     animation: none !important;
+  }
+
+  .character-stack .character[data-leaving="true"] {
+    visibility: hidden;
+  }
+
+  .character-shot {
+    transition: none;
   }
 }
 

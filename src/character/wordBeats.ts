@@ -6,8 +6,24 @@ import type { Gesture } from "../reply/gestures.ts";
 
 export const WORDS_PER_POSE = 5;
 
-/** Poses used for plain talking beats: conversational, none of them a strong reaction. */
-export const TALK_POSES: Gesture[] = ["point", "shrug", "think", "neutral"];
+/**
+ * Poses used for talking beats: every drawing except the wave, which is kept
+ * for hello and goodbye so it never reads as a greeting mid-sentence.
+ */
+export const TALK_POSES: Gesture[] = [
+  "neutral",
+  "point",
+  "shrug",
+  "think",
+  "nod",
+  "cross_arms",
+  "facepalm",
+  "thumbs_up",
+  "hands_up",
+];
+
+/** A talking pose doesn't come back until this many other poses have shown. */
+const NO_REPEAT_WITHIN = 2;
 
 /** Shortest gap between two pose changes, so very fast speech doesn't strobe. */
 export const MIN_BEAT_GAP_MS = 450;
@@ -32,14 +48,16 @@ export type BeatCarry = {
   /** The last word spoken ended with punctuation, so the next word starts a new pose. */
   breakPending: boolean;
   lastPose: Gesture;
-  /** Position in the talking-pose rotation. */
-  turn: number;
+  /** The most recent poses, newest last, so talking beats don't repeat them. */
+  recent: Gesture[];
+  /** Nothing spoken yet in this reply: the first word opens on a pose. */
+  opening: boolean;
 };
 
 export type BeatPlan = { beats: Beat[]; carry: BeatCarry };
 
 export function startCarry(lastPose: Gesture = "neutral"): BeatCarry {
-  return { sinceChange: 0, breakPending: false, lastPose, turn: 0 };
+  return { sinceChange: 0, breakPending: false, lastPose, recent: [lastPose], opening: true };
 }
 
 /**
@@ -59,10 +77,11 @@ export function splitWords(text: string) {
 /**
  * Plans the pose changes for one sentence.
  * - Cued gestures come first: the first at the sentence start, later ones on the next beats.
+ * - The first word of a reply opens on a pose (replacing the thinking pose directly).
  * - A beat falls before a word once 5 words have been spoken since the last change, or
  *   earlier if the previous word ended with punctuation.
- * - Beats without a cued gesture get a talking pose different from the one before,
- *   held until about the next beat.
+ * - Beats without a cued gesture get a random talking pose not shown in the last two
+ *   changes, held until the next beat.
  */
 export function planWordBeats(input: {
   words: string[];
@@ -71,23 +90,32 @@ export function planWordBeats(input: {
   carry: BeatCarry;
   every?: number;
   rotation?: Gesture[];
+  /** Returns values in [0, 1); injectable for tests. */
+  random?: () => number;
 }): BeatPlan {
   const { words, durationMs, gestures } = input;
   const every = input.every ?? WORDS_PER_POSE;
   const rotation = input.rotation ?? TALK_POSES;
+  const random = input.random ?? Math.random;
   const msPerWord = words.length > 0 ? durationMs / words.length : 0;
-  let { sinceChange, breakPending, lastPose, turn } = input.carry;
+  let { sinceChange, breakPending, lastPose, opening } = input.carry;
+  let recent = [...input.carry.recent];
+  const remember = (pose: Gesture) => {
+    lastPose = pose;
+    recent = [...recent, pose].slice(-NO_REPEAT_WITHIN);
+  };
 
   const slots: number[] = [];
   const addSlot = (atMs: number) => {
     slots.push(atMs);
     sinceChange = 0;
     breakPending = false;
+    opening = false;
   };
 
   if (gestures.length) addSlot(0);
   words.forEach((word, index) => {
-    const due = sinceChange > 0 && (sinceChange >= every || breakPending);
+    const due = (sinceChange > 0 && (sinceChange >= every || breakPending)) || (opening && index === 0);
     const atMs = Math.round(index * msPerWord);
     const previous = slots.at(-1);
     if (due && (previous === undefined || atMs - previous >= MIN_BEAT_GAP_MS)) addSlot(atMs);
@@ -105,18 +133,15 @@ export function planWordBeats(input: {
 
   const beats: Beat[] = slots.map((atMs, slot) => {
     if (slot < gestures.length) {
-      lastPose = gestures[slot];
+      remember(gestures[slot]);
       return { atMs, pose: lastPose };
     }
-    let pose = rotation[turn % rotation.length];
-    turn += 1;
-    if (pose === lastPose) {
-      pose = rotation[turn % rotation.length];
-      turn += 1;
-    }
-    lastPose = pose;
-    return { atMs, pose, talk: true };
+    // A random pose that hasn't shown in the last couple of changes.
+    const fresh = rotation.filter((pose) => !recent.includes(pose));
+    const pool = fresh.length ? fresh : rotation.filter((pose) => pose !== lastPose);
+    remember(pool[Math.min(pool.length - 1, Math.floor(random() * pool.length))]);
+    return { atMs, pose: lastPose, talk: true };
   });
 
-  return { beats, carry: { sinceChange, breakPending, lastPose, turn } };
+  return { beats, carry: { sinceChange, breakPending, lastPose, recent, opening } };
 }
