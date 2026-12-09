@@ -16,7 +16,7 @@ export const stateLabels: Record<AgentState, string> = {
   thinking: "Routing model",
   speaking: "Speaking",
   error: "Needs attention",
-  offline: "OmniRoute offline",
+  offline: "Model offline",
 };
 
 export type ActivitySnapshot = {

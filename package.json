@@ -3,22 +3,29 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Voice-first desktop AI test agent powered by OmniRoute.",
+  "description": "Voice-first, read-only desktop QA companion with stop-motion gestures.",
   "main": "electron/main.cjs",
   "scripts": {
-    "dev": "concurrently --kill-others-on-fail \"vite --host 127.0.0.1\" \"wait-on tcp:5173 && electron .\"",
+    "dev": "concurrently --kill-others-on-fail --names web,voice,app \"vite --host 127.0.0.1\" \"node scripts/voice-server.mjs\" \"wait-on tcp:5173 && electron .\"",
     "dev:web": "vite --host 127.0.0.1",
     "build": "tsc --noEmit && vite build",
-    "check": "tsc --noEmit && node --test electron/security.test.cjs electron/stream.test.cjs src/speech.test.ts src/state/agentState.test.ts src/transcript/stabilize.test.ts src/stt/bargeIn.test.ts"
+    "check": "tsc --noEmit && node --test electron/security.test.cjs electron/stream.test.cjs electron/conversation.test.cjs electron/contextMessage.test.cjs electron/projectReader.test.cjs electron/readonly.test.cjs electron/voice.test.cjs src/speech.test.ts src/reply/protocol.test.ts src/reply/gestures.test.ts src/character/poseSequencer.test.ts src/state/agentState.test.ts src/transcript/stabilize.test.ts src/stt/bargeIn.test.ts",
+    "voice": "node scripts/voice-server.mjs",
+    "poses:placeholder": "voice-server/.venvs/chatterbox/Scripts/python -I assets/character/tools/make_placeholder_poses.py"
   },
   "dependencies": {
     "@huggingface/transformers": "^3.8.1",
     "@phosphor-icons/react": "2.1.10",
     "@ricky0123/vad-web": "^0.0.31",
     "dotenv": "18.0.9",
+    "katex": "^0.19.1",
     "kokoro-js": "1.2.1",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "react-markdown": "^10.1.0",
+    "rehype-katex": "^7.0.1",
+    "remark-gfm": "^4.0.1",
+    "remark-math": "^6.0.0"
   },
   "devDependencies": {
     "@types/node": "^24.10.0",

@@ -175,53 +175,33 @@ button:disabled {
   width: 100%;
 }
 
-.character-mouth {
-  /* shortcut: reuse registered mouth pixels until the viseme atlas is production-ready. */
-  clip-path: inset(11.25% 46.2% 87.7% 47.1%);
-  filter: none;
+/* Stop-motion: drawings swap instantly. The rig "boils" (a tiny hand-made
+   wobble held for a few frames at a time), and each new drawing lands with a
+   one-step pop. Both are stepped, never tweened. */
+.character-rig {
+  animation: boil 1s steps(1, end) infinite;
+}
+
+.state-offline .character-rig,
+.state-error .character-rig {
+  animation-duration: 2s;
+}
+
+.character-stack {
+  height: 100%;
+  position: relative;
+  transform-origin: 50% 100%;
+  width: 100%;
+}
+
+.character-stack .character {
   inset: 0;
-  opacity: 0;
   position: absolute;
-  transform-origin: 50% 11.7%;
+  visibility: hidden;
 }
 
-.character-mouth-aperture {
-  background: #4a2529;
-  border: 1px solid rgb(44 20 24 / 0.72);
-  border-radius: 50%;
-  height: 0.72%;
-  left: 47.15%;
-  opacity: 0;
-  position: absolute;
-  top: 11.42%;
-  transform: scaleY(0.12);
-  transform-origin: 50% 50%;
-  width: 6.65%;
-}
-
-.state-idle .character-rig,
-.state-offline .character-rig {
-  animation: breathe 3.6s ease-in-out infinite;
-}
-
-.state-thinking .character-rig {
-  animation: think 3.2s ease-in-out infinite;
-}
-
-.state-speaking .character-mouth {
-  animation: mouth-talk 180ms ease-in-out infinite;
-}
-
-.state-speaking .character-mouth-aperture {
-  animation: mouth-open 180ms ease-in-out infinite;
-}
-
-.state-listening .character-rig {
-  animation: listen 2.4s ease-in-out infinite;
-}
-
-.state-transcribing .character-rig {
-  animation: transcribe 2.8s ease-in-out infinite;
+.character-stack .character[data-active="true"] {
+  visibility: visible;
 }
 
 .state-error .character,
@@ -480,42 +460,20 @@ textarea::placeholder {
   padding-top: 16px;
 }
 
-@keyframes breathe {
-  0%, 100% { transform: translateY(0) scaleY(1); }
-  50% { transform: translateY(-0.5%) scaleY(1.003); }
+@keyframes boil {
+  0% { transform: translate(0, 0) rotate(0deg); }
+  17% { transform: translate(0.12%, -0.08%) rotate(0.25deg); }
+  42% { transform: translate(-0.1%, 0.05%) rotate(-0.2deg); }
+  58% { transform: translate(0.06%, -0.12%) rotate(0.1deg); }
+  83% { transform: translate(-0.08%, 0) rotate(-0.15deg); }
 }
 
-@keyframes listen {
-  0%, 100% { transform: translateY(0) scaleY(1); }
-  50% { transform: translateY(calc(-0.5% - var(--mic-level, 0) * 1%)) scaleY(1.003); }
-}
-
-@keyframes transcribe {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-0.4%); }
-}
 
 @keyframes recording-pulse {
   0%, 100% { opacity: 1; }
   50% { opacity: 0.55; }
 }
 
-@keyframes think {
-  0%, 100% { transform: rotate(0deg) translateY(0); }
-  50% { transform: rotate(-1deg) translateY(-0.3%); }
-}
-
-@keyframes mouth-talk {
-  0%, 100% { opacity: 1; transform: scaleY(1); }
-  45% { opacity: 1; transform: scaleY(1.15); }
-  72% { opacity: 1; transform: scaleY(0.98); }
-}
-
-@keyframes mouth-open {
-  0%, 100% { opacity: 0; transform: scaleY(0.12); }
-  45% { opacity: 1; transform: scaleY(1); }
-  72% { opacity: 0.65; transform: scaleY(0.42); }
-}
 
 @media (prefers-reduced-motion: reduce) {
   .character-rig {
@@ -549,4 +507,228 @@ textarea::placeholder {
     min-height: calc(100vh - 344px);
     padding-top: 32px;
   }
+}
+
+/* Conversation history */
+.conversation-heading {
+  align-items: flex-end;
+  display: flex;
+  gap: 16px;
+  justify-content: space-between;
+}
+
+.transcript {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 24px;
+  max-width: 720px;
+}
+
+.turn {
+  border-top: 1px solid #eadfe3;
+  padding: 18px 0;
+}
+
+.turn:first-child {
+  border-top: 0;
+}
+
+.turn-user {
+  color: #8b6f7a;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.5;
+  margin-bottom: 6px;
+  white-space: pre-wrap;
+}
+
+.turn-say {
+  color: #26171d;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 20px;
+  line-height: 1.45;
+}
+
+.turn.past .turn-say,
+.turn.past .markdown {
+  color: #8b6f7a;
+}
+
+.turn.past .turn-say {
+  font-size: 16px;
+}
+
+.turn-error {
+  color: #8d1818;
+  font-size: 14px;
+}
+
+.turn-meta {
+  color: #a28993;
+  font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+  font-size: 11px;
+  margin-top: 10px;
+}
+
+.error-message .text-button {
+  margin-left: auto;
+}
+
+/* Rendered <show> Markdown */
+.markdown {
+  color: #26171d;
+  font-size: 15px;
+  line-height: 1.65;
+  margin-top: 12px;
+}
+
+.markdown > * + * {
+  margin-top: 10px;
+}
+
+.markdown h1,
+.markdown h2,
+.markdown h3,
+.markdown h4 {
+  color: #390a1a;
+  font-family: Georgia, "Times New Roman", serif;
+  font-weight: 400;
+  line-height: 1.25;
+}
+
+.markdown h1 { font-size: 24px; }
+.markdown h2 { font-size: 21px; }
+.markdown h3 { font-size: 18px; }
+.markdown h4 { font-size: 16px; }
+
+.markdown ul,
+.markdown ol {
+  padding-left: 22px;
+}
+
+.markdown li + li {
+  margin-top: 4px;
+}
+
+.markdown code {
+  background: #ffe8db;
+  border-radius: 4px;
+  font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+  font-size: 0.9em;
+  padding: 1px 5px;
+}
+
+.markdown pre {
+  background: #2a0711;
+  border-radius: 8px;
+  color: #fff8f4;
+  overflow-x: auto;
+  padding: 14px 16px;
+}
+
+.markdown pre code {
+  background: transparent;
+  color: inherit;
+  padding: 0;
+}
+
+.markdown blockquote {
+  border-left: 3px solid #d1c7cb;
+  color: #3f2a32;
+  padding-left: 12px;
+}
+
+.markdown table {
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.markdown th,
+.markdown td {
+  border: 1px solid #e5d9de;
+  padding: 6px 10px;
+  text-align: left;
+}
+
+.markdown th {
+  background: #fff1e9;
+}
+
+.markdown .katex-display {
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 4px 0;
+}
+
+.md-link {
+  color: #651a39;
+  text-decoration: underline dotted;
+}
+
+.voice-panel .text-button {
+  color: #ffe8db;
+}
+
+.voice-panel .text-button:hover {
+  color: #fff8f4;
+}
+
+/* What Ponytail can see */
+.context-bar {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 20px;
+  max-width: 720px;
+}
+
+.context-chip {
+  align-items: center;
+  background: #fff;
+  border: 1px solid #d1c7cb;
+  border-radius: 4px;
+  color: #3f2a32;
+  display: inline-flex;
+  font-size: 13px;
+  font-weight: 700;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 10px;
+}
+
+.context-chip.on {
+  background: #ffe8db;
+  border-color: #e9c3b0;
+  color: #651a39;
+}
+
+button.context-chip:hover:not(:disabled) {
+  border-color: #651a39;
+}
+
+.chip-clear {
+  align-items: center;
+  background: transparent;
+  border: 0;
+  border-radius: 4px;
+  color: inherit;
+  display: inline-flex;
+  margin-left: 2px;
+  padding: 3px;
+}
+
+.chip-clear:hover {
+  background: rgb(101 26 57 / 0.12);
+}
+
+.context-note {
+  color: #8b6f7a;
+  font-size: 12px;
+}
+
+.context-bar + .prompt-form {
+  margin-top: 12px;
 }

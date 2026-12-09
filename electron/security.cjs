@@ -5,11 +5,11 @@ function parseEndpoint(value) {
   try {
     endpoint = new URL(value);
   } catch {
-    throw new Error("OMNIROUTE_BASE_URL must be a valid HTTP(S) URL.");
+    throw new Error("LLM_BASE_URL must be a valid HTTP(S) URL.");
   }
 
   if (!new Set(["http:", "https:"]).has(endpoint.protocol)) {
-    throw new Error("OMNIROUTE_BASE_URL must use HTTP or HTTPS.");
+    throw new Error("LLM_BASE_URL must use HTTP or HTTPS.");
   }
   if (endpoint.username || endpoint.password || endpoint.search || endpoint.hash) {
     throw new Error("OMNIROUTE_BASE_URL cannot contain credentials, a query, or a fragment.");
@@ -26,12 +26,12 @@ function isLoopbackEndpoint(endpoint) {
 function getEndpointPolicy(endpoint, apiKey) {
   if (isLoopbackEndpoint(endpoint)) return { configured: true };
   if (endpoint.protocol !== "https:") {
-    return { configured: false, error: "Remote OmniRoute endpoints must use HTTPS." };
+    return { configured: false, error: "Remote model endpoints must use HTTPS." };
   }
   if (!apiKey) {
     return {
       configured: false,
-      error: "Add OMNIROUTE_API_KEY to .env.local, then restart the app.",
+      error: "Add LLM_API_KEY to .env.local, then restart the app.",
     };
   }
   return { configured: true };

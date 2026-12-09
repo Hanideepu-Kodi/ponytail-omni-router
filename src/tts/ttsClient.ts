@@ -1,9 +1,16 @@
 import { useEffect, useRef, useState } from "react";
 import { createPlaybackScheduler } from "../audio/playbackScheduler";
+import type { Gesture } from "../reply/gestures";
 import { splitSpeechText, toSpeechText } from "../speech";
 import type { ActivitySnapshot } from "../state/agentState";
 
 export type VoiceStatus = "unloaded" | "loading" | "ready" | "error";
+/** "local" is the expressive voice server; "kokoro" is the in-browser fallback. */
+export type VoiceEngine = "local" | "kokoro";
+
+const LOCAL_VOICE_POLL_MS = 5_000;
+/** After the voice server fails (e.g. another app is using the GPU), stay on the basic voice this long. */
+const LOCAL_VOICE_COOLDOWN_MS = 60_000;
 
 type TtsWorkerMessage =
   | { type: "ready" }
@@ -16,12 +23,21 @@ export type TtsClientCallbacks = {
   onSpeakingStart: () => void;
   onActivitySettle: (activity: ActivitySnapshot) => void;
   onVoiceErrorChange: (message: string) => void;
+  /** Called when a sentence's audio starts playing, with the gestures cued for it. */
+  onGestures?: (gestures: Gesture[]) => void;
 };
+
+type SpeechItem = { text: string; gestures: Gesture[] };
 
 export function useTtsClient(callbacks: TtsClientCallbacks) {
   const [voiceStatus, setVoiceStatus] = useState<VoiceStatus>("unloaded");
   const [voiceProgress, setVoiceProgress] = useState(0);
   const [voiceDetail, setVoiceDetail] = useState("");
+  const [voiceEngine, setVoiceEngine] = useState<VoiceEngine>("kokoro");
+  const localRef = useRef(false);
+  const localChainRef = useRef<Promise<void>>(Promise.resolve());
+  const pollRef = useRef<number | undefined>(undefined);
+  const localFailedAtRef = useRef(-Infinity);
 
   const callbacksRef = useRef(callbacks);
   callbacksRef.current = callbacks;
@@ -29,9 +45,9 @@ export function useTtsClient(callbacks: TtsClientCallbacks) {
   const workerRef = useRef<Worker | undefined>(undefined);
   const schedulerRef = useRef<ReturnType<typeof createPlaybackScheduler> | undefined>(undefined);
   const voiceReadyRef = useRef(false);
-  const pendingSpeechRef = useRef<string[]>([]);
+  const pendingSpeechRef = useRef<SpeechItem[]>([]);
   const pendingSynthesisRef = useRef(0);
-  const pendingGenerationsRef = useRef<number[]>([]);
+  const pendingGenerationsRef = useRef<{ generation: number; gestures: Gesture[] }[]>([]);
   const activeAudioRef = useRef(0);
   const generationRef = useRef(0);
 
@@ -52,21 +68,109 @@ export function useTtsClient(callbacks: TtsClientCallbacks) {
     callbacksRef.current.onActivitySettle(activitySnapshot());
   }
 
-  function queueSpeech(text: string) {
+  function queueSpeech(text: string, gestures: Gesture[] = []) {
     const speechText = toSpeechText(text);
-    if (!speechText) return;
+    if (!speechText) {
+      // A sentence that was only a gesture cue still gets its pose.
+      if (gestures.length) callbacksRef.current.onGestures?.(gestures);
+      return;
+    }
     if (!voiceReadyRef.current) {
-      pendingSpeechRef.current.push(speechText);
+      pendingSpeechRef.current.push({ text: speechText, gestures });
       return;
     }
     pendingSynthesisRef.current += 1;
-    pendingGenerationsRef.current.push(generationRef.current);
-    getWorker().postMessage({ type: "synthesize", text: speechText });
+    pendingGenerationsRef.current.push({ generation: generationRef.current, gestures });
+    if (localRef.current) synthesizeLocally(speechText);
+    else getWorker().postMessage({ type: "synthesize", text: speechText });
+  }
+
+  /** Requests run one at a time so sentences come back in order. */
+  function synthesizeLocally(text: string) {
+    localChainRef.current = localChainRef.current.then(async () => {
+      if (!localRef.current) {
+        // An earlier sentence already failed over; don't wait on the server again.
+        getWorker().postMessage({ type: "synthesize", text });
+        return;
+      }
+      try {
+        const audio = await window.desktop!.synthesize(text);
+        await playAudio(audio.samples, audio.sampleRate);
+      } catch {
+        // The voice server went away or is too slow: finish with Kokoro.
+        localFailedAtRef.current = performance.now();
+        useKokoro();
+        getWorker().postMessage({ type: "synthesize", text });
+      }
+    });
+  }
+
+  function useLocal(detail: string) {
+    localRef.current = true;
+    voiceReadyRef.current = true;
+    setVoiceEngine("local");
+    setVoiceStatus("ready");
+    setVoiceProgress(100);
+    setVoiceDetail(detail);
+    callbacksRef.current.onVoiceErrorChange("");
+    stopPolling();
+    flushPendingSpeech();
+    notifySettle();
+  }
+
+  function useKokoro() {
+    if (!localRef.current && workerRef.current) return;
+    localRef.current = false;
+    voiceReadyRef.current = false;
+    setVoiceEngine("kokoro");
+    setVoiceStatus("loading");
+    setVoiceDetail("Local voice unavailable, using basic voice");
+    getWorker().postMessage({ type: "init" });
+    startPolling();
+  }
+
+  function stopPolling() {
+    window.clearInterval(pollRef.current);
+    pollRef.current = undefined;
+  }
+
+  function startPolling() {
+    if (pollRef.current || !window.desktop) return;
+    pollRef.current = window.setInterval(async () => {
+      const busy = pendingSynthesisRef.current > 0 || activeAudioRef.current > 0;
+      if (busy) return; // switch engines only between replies
+      if (performance.now() - localFailedAtRef.current < LOCAL_VOICE_COOLDOWN_MS) return;
+      const health = await window.desktop!.voiceHealth();
+      if (health.ready) useLocal(describeVoice(health));
+    }, LOCAL_VOICE_POLL_MS);
+  }
+
+  async function playAudio(samples: ArrayBuffer, sampleRate: number) {
+    pendingSynthesisRef.current = Math.max(0, pendingSynthesisRef.current - 1);
+    const result = pendingGenerationsRef.current.shift();
+    if (!result || result.generation !== generationRef.current) {
+      // Stale result from before stop() was called — discard it.
+      notifySettle();
+      return;
+    }
+
+    activeAudioRef.current += 1;
+    callbacksRef.current.onSpeakingStart();
+    const gestures = result.gestures;
+    await getScheduler().enqueue(
+      new Float32Array(samples),
+      sampleRate,
+      () => {
+        activeAudioRef.current = Math.max(0, activeAudioRef.current - 1);
+        notifySettle();
+      },
+      gestures.length ? () => callbacksRef.current.onGestures?.(gestures) : undefined,
+    );
   }
 
   function flushPendingSpeech() {
     const pending = pendingSpeechRef.current.splice(0);
-    pending.forEach(queueSpeech);
+    pending.forEach((item) => queueSpeech(item.text, item.gestures));
   }
 
   function getWorker() {
@@ -87,10 +191,10 @@ export function useTtsClient(callbacks: TtsClientCallbacks) {
         return;
       }
       if (data.type === "ready") {
+        if (localRef.current) return;
         voiceReadyRef.current = true;
         setVoiceStatus("ready");
         setVoiceProgress(100);
-        setVoiceDetail("");
         callbacksRef.current.onVoiceErrorChange("");
         flushPendingSpeech();
         notifySettle();
@@ -105,37 +209,29 @@ export function useTtsClient(callbacks: TtsClientCallbacks) {
         return;
       }
 
-      pendingSynthesisRef.current = Math.max(0, pendingSynthesisRef.current - 1);
-      const resultGeneration = pendingGenerationsRef.current.shift();
-      if (resultGeneration !== generationRef.current) {
-        // Stale result from before stop() was called — discard it.
-        notifySettle();
-        return;
-      }
-
-      const values = new Float32Array(data.samples);
-      activeAudioRef.current += 1;
-      callbacksRef.current.onSpeakingStart();
-      await getScheduler().enqueue(values, data.sampleRate, () => {
-        activeAudioRef.current = Math.max(0, activeAudioRef.current - 1);
-        notifySettle();
-      });
+      await playAudio(data.samples, data.sampleRate);
     };
     workerRef.current = worker;
     return worker;
   }
 
-  function loadVoice() {
+  async function loadVoice() {
     voiceReadyRef.current = false;
     setVoiceStatus("loading");
     setVoiceProgress(0);
     setVoiceDetail("");
     callbacksRef.current.onVoiceErrorChange("");
-    getWorker().postMessage({ type: "init" });
+    const health = window.desktop ? await window.desktop.voiceHealth().catch(() => ({ ready: false })) : { ready: false };
+    if (health.ready) {
+      useLocal(describeVoice(health));
+      return;
+    }
+    localRef.current = true; // so useKokoro() starts the fallback
+    useKokoro();
   }
 
   function speak(text: string) {
-    splitSpeechText(text).forEach(queueSpeech);
+    splitSpeechText(text).forEach((sentence) => queueSpeech(sentence));
   }
 
   function stop() {
@@ -153,6 +249,7 @@ export function useTtsClient(callbacks: TtsClientCallbacks) {
 
   useEffect(() => {
     return () => {
+      stopPolling();
       workerRef.current?.terminate();
       schedulerRef.current?.dispose();
       workerRef.current = undefined;
@@ -165,6 +262,7 @@ export function useTtsClient(callbacks: TtsClientCallbacks) {
     voiceStatus,
     voiceProgress,
     voiceDetail,
+    voiceEngine,
     loadVoice,
     speak,
     queueSpeech,
@@ -172,4 +270,8 @@ export function useTtsClient(callbacks: TtsClientCallbacks) {
     resumeAudioContext,
     getActivity: activitySnapshot,
   };
+}
+
+function describeVoice(health: { ready: boolean; engine?: string; voice?: string }) {
+  return [health.engine, health.voice].filter(Boolean).join(" · ");
 }

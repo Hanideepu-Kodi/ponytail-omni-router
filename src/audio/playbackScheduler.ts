@@ -1,6 +1,11 @@
 export type PlaybackScheduler = {
   resumeAudioContext: () => void;
-  enqueue: (samples: Float32Array<ArrayBuffer>, sampleRate: number, onEnded: () => void) => Promise<void>;
+  enqueue: (
+    samples: Float32Array<ArrayBuffer>,
+    sampleRate: number,
+    onEnded: () => void,
+    onStart?: () => void,
+  ) => Promise<void>;
   interrupt: () => void;
   dispose: () => void;
 };
@@ -13,6 +18,7 @@ export function createPlaybackScheduler(): PlaybackScheduler {
   let audioContext: AudioContext | undefined;
   let nextStartTime = 0;
   const activeSources = new Set<AudioBufferSourceNode>();
+  const startTimers = new Set<ReturnType<typeof setTimeout> | undefined>();
 
   function ensureAudioContext() {
     audioContext ??= new AudioContext();
@@ -24,7 +30,12 @@ export function createPlaybackScheduler(): PlaybackScheduler {
     if (context.state === "suspended") void context.resume();
   }
 
-  async function enqueue(samples: Float32Array<ArrayBuffer>, sampleRate: number, onEnded: () => void) {
+  async function enqueue(
+    samples: Float32Array<ArrayBuffer>,
+    sampleRate: number,
+    onEnded: () => void,
+    onStart?: () => void,
+  ) {
     const context = ensureAudioContext();
     if (context.state === "suspended") await context.resume();
 
@@ -37,7 +48,15 @@ export function createPlaybackScheduler(): PlaybackScheduler {
     const startTime = Math.max(context.currentTime + 0.03, nextStartTime);
     nextStartTime = startTime + buffer.duration;
     activeSources.add(source);
+    // Fire onStart when this clip actually becomes audible, not when it is queued,
+    // so gesture changes land on the sentence they belong to.
+    const startTimer = onStart
+      ? setTimeout(onStart, Math.max(0, (startTime - context.currentTime) * 1000))
+      : undefined;
+    startTimers.add(startTimer);
     source.onended = () => {
+      clearTimeout(startTimer);
+      startTimers.delete(startTimer);
       activeSources.delete(source);
       if (!activeSources.size) nextStartTime = 0;
       onEnded();
@@ -55,6 +74,8 @@ export function createPlaybackScheduler(): PlaybackScheduler {
       }
     }
     activeSources.clear();
+    for (const timer of startTimers) clearTimeout(timer);
+    startTimers.clear();
     nextStartTime = 0;
   }
 

@@ -1,44 +1,66 @@
 # ponytail-omni-router
-An AI Test Agent desktop application powered by OmniRouter.
+Ponytail is a voice-first desktop QA companion. It looks at what you are working
+on (your screen and your source files), works out what you are trying to do, and
+answers the way a colleague would: short and to the point. It is strictly
+read-only: the app has no ability to write, edit, create, or delete files.
 
-## Local OmniRoute
+## Model endpoint
 
-Development uses the local OmniRoute endpoint at `http://127.0.0.1:20128/v1`.
-The validated default model is `ddgw/gpt-5.4-mini`, served anonymously through
-DuckDuckGo AI Chat. It requires no provider account, payment method, credits, or
-billing setup.
+The app talks to any OpenAI-compatible endpoint. The default is the
+[FreeLLMAPI](https://github.com/tashfeenahmed/freellmapi) desktop app on
+`http://127.0.0.1:31415/v1`, which routes across free tiers using your own
+provider keys.
 
-Copy `.env.example` to an ignored `.env.local` file when overriding the local
-endpoint or model. A key is optional for a loopback-only OmniRoute server. Any
-remote endpoint requires `OMNIROUTE_API_KEY`; never commit that key.
+Copy `.env.example` to `.env.local` (ignored by git) and set `LLM_API_KEY` to
+FreeLLMAPI's unified key. `LLM_MODEL` defaults to `auto`; point it at a named
+fallback chain (`auto:<name>`) to control which providers see your prompts.
+The older `OMNIROUTE_*` names are still read for compatibility.
 
-## Character sprite
+## What Ponytail can see
 
-The approved character source, expression references, and consistency contract
-live in [`assets/character`](assets/character/SPRITE.md). Runtime animation must
-reuse the locked canonical body rather than generating or swapping independent
-full-character images for each state.
+- **Screen:** with "Sees screen" on, each question carries a screenshot of the
+  display under your cursor. It lives in memory for that one request and is
+  sent to `LLM_VISION_MODEL`; text-only turns use the faster `LLM_MODEL`.
+- **Project files:** choose a folder (or set `PONYTAIL_PROJECT_DIR`). Each
+  question includes the file list plus the files you name and the ones you
+  edited most recently, with line numbers. Secrets (`.env`, keys,
+  credentials), binaries, dependency folders and symlinks are never read.
+
+Read-only is enforced in code, not just in the prompt: all file access lives in
+`electron/projectReader.cjs`, which only lists and reads, and
+`electron/readonly.test.cjs` fails the build if any source file uses a
+file-writing, deleting, or process-spawning API. The app does not even save its
+own settings.
+
+## Reply format
+
+The model answers as `<say>…</say>` (one or two spoken sentences, with
+`[gesture]` cues) plus an optional `<show>…</show>` (Markdown and LaTeX for the
+screen). Only `<say>` is spoken; each sentence starts playing as soon as it has
+streamed in, and its gesture fires when its audio starts. See
+`electron/persona.cjs` and `src/reply/`.
+
+## Character
+
+Animation is moving to stop-motion pose swaps (PNGtuber style): held poses
+that hard-cut on each gesture cue, with no lip-sync. The approved identity
+reference lives in [`assets/character`](assets/character/SPRITE.md).
 
 ## Run the app
 
-Start OmniRoute on loopback so the unauthenticated local endpoint is not exposed
-to the network:
+Start the FreeLLMAPI desktop app first, then:
 
-```sh
-OMNIROUTE_SERVER_HOST=127.0.0.1 omniroute serve --daemon --no-open
-```
-
-Then install and start the Electron app:
-
-```sh
+```powershell
 npm install
 npm run dev
 ```
 
+The header shows the router status (offline, key rejected, or the model name).
+
 The free quantized Kokoro model prepares automatically at launch and remains
 cached after its first download. The app uses the `am_fenrir` voice and performs
 synthesis locally. Model responses stream into the interface and are synthesized
-sentence by sentence after display-only Markdown is removed.
+sentence by sentence.
 
 ## Voice input
 

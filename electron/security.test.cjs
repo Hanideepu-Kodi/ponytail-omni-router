@@ -23,7 +23,7 @@ test("requires HTTPS and a key for remote endpoints", () => {
   assert.equal(insecure.configured, false);
   assert.match(insecure.error, /HTTPS/);
   assert.equal(keyless.configured, false);
-  assert.match(keyless.error, /OMNIROUTE_API_KEY/);
+  assert.match(keyless.error, /LLM_API_KEY/);
   assert.deepEqual(secure, { configured: true });
 });
 
