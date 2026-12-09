@@ -216,6 +216,14 @@ button:disabled {
   animation: mouth-open 180ms ease-in-out infinite;
 }
 
+.state-listening .character-rig {
+  animation: listen 2.4s ease-in-out infinite;
+}
+
+.state-transcribing .character-rig {
+  animation: transcribe 2.8s ease-in-out infinite;
+}
+
 .state-error .character,
 .state-offline .character {
   filter: saturate(0.72) drop-shadow(0 12px 22px rgb(25 3 8 / 0.32));
@@ -239,6 +247,72 @@ button:disabled {
   height: 54px;
   justify-content: center;
   padding: 0 20px;
+}
+
+.voice-mode-toggle {
+  display: flex;
+  gap: 4px;
+}
+
+.voice-mode-toggle button {
+  background: transparent;
+  border: 1px solid rgb(255 248 244 / 0.28);
+  border-radius: 4px;
+  color: #ffc7b2;
+  flex: 1;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 6px 8px;
+}
+
+.voice-mode-toggle button.active {
+  background: #fff8f4;
+  border-color: #fff8f4;
+  color: #651a39;
+}
+
+.mic-controls {
+  align-items: center;
+  display: flex;
+  gap: 10px;
+}
+
+.mute-button {
+  align-items: center;
+  background: transparent;
+  border: 1px solid rgb(255 248 244 / 0.28);
+  border-radius: 100%;
+  color: #fff8f4;
+  display: flex;
+  flex: 0 0 auto;
+  height: 44px;
+  justify-content: center;
+  width: 44px;
+}
+
+.recording-indicator {
+  align-items: center;
+  color: #ffc7b2;
+  display: flex;
+  font-size: 12px;
+  font-weight: 600;
+  gap: 7px;
+}
+
+.recording-dot {
+  background: #ff5340;
+  border-radius: 50%;
+  height: 8px;
+  width: 8px;
+  transform: scale(calc(1 + var(--mic-level, 0) * 0.8));
+  animation: recording-pulse 1.6s ease-in-out infinite;
+}
+
+.voice-status {
+  color: #d9c4cc;
+  font-size: 12px;
+  margin: 0;
+  text-align: center;
 }
 
 .voice-panel p {
@@ -274,6 +348,24 @@ button:disabled {
   line-height: 1.5;
   margin-top: 12px;
   max-width: 620px;
+}
+
+.transcript-preview {
+  background: #fff;
+  border: 1px solid #d1c7cb;
+  border-radius: 8px;
+  color: #26171d;
+  font-size: 16px;
+  line-height: 1.5;
+  margin-top: 24px;
+  max-width: 720px;
+  padding: 13px 14px;
+}
+
+.transcript-unstable {
+  background: #cdcdfe;
+  border-radius: 4px;
+  padding: 0 2px;
 }
 
 .prompt-form {
@@ -391,6 +483,21 @@ textarea::placeholder {
 @keyframes breathe {
   0%, 100% { transform: translateY(0) scaleY(1); }
   50% { transform: translateY(-0.5%) scaleY(1.003); }
+}
+
+@keyframes listen {
+  0%, 100% { transform: translateY(0) scaleY(1); }
+  50% { transform: translateY(calc(-0.5% - var(--mic-level, 0) * 1%)) scaleY(1.003); }
+}
+
+@keyframes transcribe {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-0.4%); }
+}
+
+@keyframes recording-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.55; }
 }
 
 @keyframes think {

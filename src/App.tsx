@@ -1,53 +1,92 @@
-import { FormEvent, useEffect, useRef, useState } from "react";
+import { FormEvent, useEffect, useRef, useState, type CSSProperties } from "react";
 import {
   ArrowRight,
-  DownloadSimple,
+  Microphone,
+  MicrophoneSlash,
   PlugsConnected,
   SpeakerHigh,
   WarningCircle,
 } from "@phosphor-icons/react";
-import { splitSpeechText, takeCompleteSentence, toSpeechText } from "./speech";
-
-type AgentState =
-  | "idle"
-  | "listening"
-  | "transcribing"
-  | "thinking"
-  | "speaking"
-  | "error"
-  | "offline";
-
-type VoiceStatus = "unloaded" | "loading" | "ready" | "error";
-
-const stateLabels: Record<AgentState, string> = {
-  idle: "Ready",
-  listening: "Listening",
-  transcribing: "Transcribing",
-  thinking: "Routing model",
-  speaking: "Speaking",
-  error: "Needs attention",
-  offline: "OmniRoute offline",
-};
+import { runChatTurn } from "./chat/chatClient";
+import { settleAgentState, stateLabels, type AgentState, type VoiceMode } from "./state/agentState";
+import { useSttClient } from "./stt/sttClient";
+import { useTtsClient } from "./tts/ttsClient";
 
 export default function App() {
   const [config, setConfig] = useState<AppConfig>();
   const [agentState, setAgentState] = useState<AgentState>("idle");
-  const [voiceStatus, setVoiceStatus] = useState<VoiceStatus>("unloaded");
-  const [voiceProgress, setVoiceProgress] = useState(0);
-  const [voiceDetail, setVoiceDetail] = useState("");
   const [prompt, setPrompt] = useState("");
   const [response, setResponse] = useState("");
   const [error, setError] = useState("");
-  const workerRef = useRef<Worker | undefined>(undefined);
-  const audioContextRef = useRef<AudioContext | undefined>(undefined);
   const configRef = useRef<AppConfig | undefined>(undefined);
-  const voiceReadyRef = useRef(false);
-  const pendingSpeechRef = useRef<string[]>([]);
-  const speechBufferRef = useRef("");
-  const pendingSynthesisRef = useRef(0);
-  const activeAudioRef = useRef(0);
-  const nextAudioTimeRef = useRef(0);
   const requestActiveRef = useRef(false);
+  const agentStateRef = useRef<AgentState>(agentState);
+  agentStateRef.current = agentState;
+
+  function computeSettledState(activity: {
+    pendingSpeechCount: number;
+    pendingSynthesisCount: number;
+    activeAudioCount: number;
+  }) {
+    return settleAgentState({
+      ...activity,
+      requestActive: requestActiveRef.current,
+      configured: Boolean(configRef.current?.configured),
+      micActive: stt.isMicActive(),
+    });
+  }
+
+  const tts = useTtsClient({
+    onSpeakingStart: () => setAgentState("speaking"),
+    onActivitySettle: (activity) => {
+      const next = computeSettledState(activity);
+      if (next) setAgentState(next);
+    },
+    onVoiceErrorChange: (message) => {
+      setError(message);
+      if (message) setAgentState("error");
+    },
+  });
+
+  async function runTurn(message: string) {
+    setError("");
+    setResponse("");
+    requestActiveRef.current = true;
+    setAgentState("thinking");
+    tts.resumeAudioContext();
+
+    await runChatTurn(message, {
+      onChunk: (soFar) => setResponse(soFar),
+      onSentence: (sentence) => tts.queueSpeech(sentence),
+      onError: (message) => {
+        setError(message);
+        setAgentState("error");
+      },
+      onDone: () => {
+        requestActiveRef.current = false;
+        const next = computeSettledState(tts.getActivity());
+        if (next) setAgentState(next);
+      },
+    });
+  }
+
+  const stt = useSttClient({
+    getAgentState: () => agentStateRef.current,
+    onListeningStart: () => setAgentState("listening"),
+    onTranscribingStart: () => setAgentState("transcribing"),
+    onBargeIn: () => tts.stop(),
+    onFinalTranscript: (text) => {
+      void runTurn(text);
+    },
+    onIdle: () => {
+      const next = computeSettledState(tts.getActivity());
+      if (next) setAgentState(next);
+    },
+    onError: (message) => {
+      setError(message);
+      setAgentState("error");
+    },
+  });
 
   useEffect(() => {
     const loadConfig = window.desktop?.getConfig ?? (() => Promise.resolve({
@@ -61,178 +100,55 @@ export default function App() {
       setConfig(next);
       setAgentState(next.configured ? "idle" : "offline");
     });
-    loadVoice();
-
-    return () => {
-      workerRef.current?.terminate();
-      audioContextRef.current?.close();
-      workerRef.current = undefined;
-      audioContextRef.current = undefined;
-      voiceReadyRef.current = false;
-    };
+    tts.loadVoice();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  function ensureAudioContext() {
-    const context = audioContextRef.current ?? new AudioContext();
-    audioContextRef.current = context;
-    return context;
-  }
-
-  function settleAgentState() {
-    if (
-      requestActiveRef.current
-      || pendingSpeechRef.current.length
-      || pendingSynthesisRef.current
-      || activeAudioRef.current
-    ) return;
-    setAgentState(configRef.current?.configured ? "idle" : "offline");
-  }
-
-  function queueSpeech(text: string) {
-    const speechText = toSpeechText(text);
-    if (!speechText) return;
-    if (!voiceReadyRef.current) {
-      pendingSpeechRef.current.push(speechText);
-      return;
+  useEffect(() => {
+    if (stt.mode !== "push-to-talk") return;
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.code !== "Space" || event.repeat) return;
+      const target = event.target as HTMLElement | null;
+      if (target && (target.tagName === "TEXTAREA" || target.tagName === "INPUT")) return;
+      event.preventDefault();
+      void stt.start();
     }
-    pendingSynthesisRef.current += 1;
-    getWorker().postMessage({ type: "synthesize", text: speechText });
-  }
-
-  function flushPendingSpeech() {
-    const pending = pendingSpeechRef.current.splice(0);
-    pending.forEach(queueSpeech);
-  }
-
-  function getWorker() {
-    if (workerRef.current) return workerRef.current;
-
-    const worker = new Worker(new URL("./tts.worker.ts", import.meta.url), { type: "module" });
-    worker.onmessage = async (
-      event: MessageEvent<
-        | { type: "ready" }
-        | { type: "error"; message: string }
-        | { type: "progress"; progress: { progress?: number } }
-        | { type: "stage"; message: string }
-        | { type: "audio"; samples: ArrayBuffer; sampleRate: number }
-      >,
-    ) => {
-      if (event.data.type === "stage") {
-        setVoiceDetail(event.data.message);
-        return;
-      }
-      if (event.data.type === "progress") {
-        if (typeof event.data.progress.progress === "number") {
-          setVoiceProgress(Math.round(event.data.progress.progress));
-        }
-        return;
-      }
-      if (event.data.type === "ready") {
-        voiceReadyRef.current = true;
-        setVoiceStatus("ready");
-        setVoiceProgress(100);
-        setVoiceDetail("");
-        setError("");
-        flushPendingSpeech();
-        settleAgentState();
-        return;
-      }
-      if (event.data.type === "error") {
-        voiceReadyRef.current = false;
-        pendingSynthesisRef.current = 0;
-        setVoiceStatus("error");
-        setError(event.data.message);
-        setAgentState("error");
-        return;
-      }
-
-      pendingSynthesisRef.current = Math.max(0, pendingSynthesisRef.current - 1);
-      const context = ensureAudioContext();
-      if (context.state === "suspended") await context.resume();
-
-      const values = new Float32Array(event.data.samples);
-      const buffer = context.createBuffer(1, values.length, event.data.sampleRate);
-      buffer.copyToChannel(values, 0);
-      const source = context.createBufferSource();
-      source.buffer = buffer;
-      source.connect(context.destination);
-      const startTime = Math.max(context.currentTime + 0.03, nextAudioTimeRef.current);
-      nextAudioTimeRef.current = startTime + buffer.duration;
-      activeAudioRef.current += 1;
-      source.onended = () => {
-        activeAudioRef.current = Math.max(0, activeAudioRef.current - 1);
-        if (!activeAudioRef.current) nextAudioTimeRef.current = 0;
-        settleAgentState();
-      };
-      setAgentState("speaking");
-      source.start(startTime);
+    function onKeyUp(event: KeyboardEvent) {
+      if (event.code !== "Space") return;
+      void stt.stop();
+    }
+    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("keyup", onKeyUp);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("keyup", onKeyUp);
     };
-    workerRef.current = worker;
-    return worker;
+  }, [stt.mode, stt]);
+
+  function handleModeChange(mode: VoiceMode) {
+    if (stt.micStatus === "active") void stt.stop();
+    stt.setMode(mode);
   }
 
-  function loadVoice() {
-    voiceReadyRef.current = false;
-    setVoiceStatus("loading");
-    setVoiceProgress(0);
-    setVoiceDetail("");
-    setError("");
-    getWorker().postMessage({ type: "init" });
-  }
-
-  function handleVoiceAction() {
-    if (voiceStatus === "ready") {
-      speak("Hello. The local voice is ready.");
-      return;
+  function handlePrimaryVoiceAction() {
+    if (stt.mode === "push-to-talk") return; // press-and-hold handled by pointer/key events
+    if (stt.micStatus === "active") {
+      void stt.stop();
+    } else {
+      void stt.start();
     }
-    loadVoice();
-  }
-
-  function speak(text: string) {
-    splitSpeechText(text).forEach(queueSpeech);
   }
 
   async function askAgent(event: FormEvent) {
     event.preventDefault();
     const message = prompt.trim();
     if (!message || !window.desktop) return;
-
-    setError("");
-    setResponse("");
-    speechBufferRef.current = "";
-    requestActiveRef.current = true;
-    setAgentState("thinking");
-    const context = ensureAudioContext();
-    if (context.state === "suspended") void context.resume();
-    try {
-      let streamed = false;
-      const answer = await window.desktop.chat(message, (chunk) => {
-        streamed = true;
-        setResponse((current) => current + chunk);
-        speechBufferRef.current += chunk;
-        let extracted = takeCompleteSentence(speechBufferRef.current);
-        while (extracted.sentence) {
-          queueSpeech(extracted.sentence);
-          speechBufferRef.current = extracted.rest;
-          extracted = takeCompleteSentence(speechBufferRef.current);
-        }
-      });
-      if (!streamed) {
-        setResponse(answer);
-        speechBufferRef.current = answer;
-      }
-      queueSpeech(speechBufferRef.current);
-      speechBufferRef.current = "";
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "The agent request failed.");
-      setAgentState("error");
-    } finally {
-      requestActiveRef.current = false;
-      settleAgentState();
-    }
+    await runTurn(message);
   }
 
   const connected = Boolean(config?.configured);
+  const micOn = stt.micStatus === "active" || stt.micStatus === "starting";
+  const showTranscript = agentState === "listening" || agentState === "transcribing";
 
   return (
     <div className="app-shell">
@@ -250,7 +166,11 @@ export default function App() {
       </header>
 
       <main className="workspace">
-        <section className={`agent-stage state-${agentState}`} aria-labelledby="agent-state">
+        <section
+          className={`agent-stage state-${agentState}`}
+          aria-labelledby="agent-state"
+          style={{ "--mic-level": stt.micLevel } as CSSProperties}
+        >
           <div className="stage-heading">
             <p className="eyebrow light">Human animated model</p>
             <div className="state-label" id="agent-state" aria-live="polite">
@@ -275,18 +195,80 @@ export default function App() {
             <button
               className="primary-button"
               type="button"
-              onClick={handleVoiceAction}
-              disabled={voiceStatus === "unloaded" || voiceStatus === "loading" || agentState === "speaking"}
+              onPointerDown={stt.mode === "push-to-talk" ? () => void stt.start() : undefined}
+              onPointerUp={stt.mode === "push-to-talk" ? () => void stt.stop() : undefined}
+              onPointerLeave={stt.mode === "push-to-talk" && micOn ? () => void stt.stop() : undefined}
+              onClick={stt.mode === "hands-free" ? handlePrimaryVoiceAction : undefined}
+              disabled={stt.micStatus === "starting"}
             >
-              {voiceStatus === "ready" ? <SpeakerHigh size={24} weight="bold" /> : <DownloadSimple size={24} weight="bold" />}
-              {voiceStatus === "unloaded" && "Preparing local voice"}
-              {voiceStatus === "loading" && (voiceProgress
-                ? `Loading local voice (${voiceProgress}%)`
-                : voiceDetail || "Loading local voice")}
-              {voiceStatus === "ready" && "Test local voice"}
-              {voiceStatus === "error" && "Retry local voice"}
+              {micOn ? <MicrophoneSlash size={24} weight="bold" /> : <Microphone size={24} weight="bold" />}
+              {stt.mode === "push-to-talk"
+                ? (micOn ? "Listening — release to send" : "Hold to talk")
+                : (micOn ? "Stop listening" : "Start speaking")}
             </button>
-            <p>Kokoro runs on this device. No TTS account or billing.</p>
+
+            <div className="voice-mode-toggle" role="radiogroup" aria-label="Voice mode">
+              <button
+                type="button"
+                role="radio"
+                aria-checked={stt.mode === "hands-free"}
+                className={stt.mode === "hands-free" ? "active" : ""}
+                onClick={() => handleModeChange("hands-free")}
+              >
+                Hands-free
+              </button>
+              <button
+                type="button"
+                role="radio"
+                aria-checked={stt.mode === "push-to-talk"}
+                className={stt.mode === "push-to-talk" ? "active" : ""}
+                onClick={() => handleModeChange("push-to-talk")}
+              >
+                Push to talk
+              </button>
+            </div>
+
+            <div className="mic-controls">
+              <button
+                className="mute-button"
+                type="button"
+                onClick={stt.toggleMute}
+                disabled={stt.micStatus !== "active"}
+                aria-label={stt.muted ? "Unmute microphone" : "Mute microphone"}
+                title={stt.muted ? "Unmute microphone" : "Mute microphone"}
+              >
+                {stt.muted ? <MicrophoneSlash size={20} /> : <Microphone size={20} />}
+              </button>
+              {micOn && !stt.muted && (
+                <span className="recording-indicator" aria-live="polite">
+                  <span className="recording-dot" aria-hidden="true" />
+                  Microphone active
+                </span>
+              )}
+            </div>
+
+            {tts.voiceStatus !== "ready" && (
+              <p className="voice-status">
+                {tts.voiceStatus === "unloaded" && "Preparing local voice…"}
+                {tts.voiceStatus === "loading" && (tts.voiceProgress
+                  ? `Loading local voice (${tts.voiceProgress}%)`
+                  : tts.voiceDetail || "Loading local voice…")}
+                {tts.voiceStatus === "error" && "Local voice failed to load."}
+              </p>
+            )}
+            {tts.voiceStatus === "error" && (
+              <button className="text-button" type="button" onClick={() => tts.loadVoice()}>
+                <SpeakerHigh size={18} />
+                Retry local voice
+              </button>
+            )}
+            {tts.voiceStatus === "ready" && agentState !== "speaking" && (
+              <button className="text-button" type="button" onClick={() => tts.speak(response || "Hello. The local voice is ready.")}>
+                <SpeakerHigh size={18} />
+                {response ? "Speak response" : "Preview voice"}
+              </button>
+            )}
+            <p>Kokoro and the local transcriber both run on this device. No account or billing.</p>
           </div>
         </section>
 
@@ -294,8 +276,20 @@ export default function App() {
           <div className="conversation-heading">
             <p className="eyebrow">Current session</p>
             <h2 id="conversation-title">Test the agent</h2>
-            <p>Send a text prompt through OmniRoute. When the local voice is ready, the response is spoken automatically.</p>
+            <p>Speak or type a prompt through OmniRoute. When the local voice is ready, the response is spoken automatically.</p>
           </div>
+
+          {showTranscript && (
+            <div className="transcript-preview" aria-live="polite">
+              <span className="transcript-stable">{stt.transcript.stable}</span>
+              {stt.transcript.unstable && (
+                <span className="transcript-unstable">{stt.transcript.unstable}</span>
+              )}
+              {!stt.transcript.stable && !stt.transcript.unstable && (
+                <span className="muted">Listening…</span>
+              )}
+            </div>
+          )}
 
           <form className="prompt-form" onSubmit={askAgent}>
             <label htmlFor="prompt">Message</label>
@@ -324,12 +318,6 @@ export default function App() {
           <article className="response" aria-live="polite" aria-busy={agentState === "thinking"}>
             <div className="response-title">
               <h3>Response</h3>
-              {response && voiceStatus === "ready" && agentState !== "speaking" && (
-                <button className="text-button" type="button" onClick={() => speak(response)}>
-                  <SpeakerHigh size={18} />
-                  Speak response
-                </button>
-              )}
             </div>
             {agentState === "thinking" && <p className="muted">Routing your request through OmniRoute…</p>}
             {!response && agentState !== "thinking" && <p className="muted">The agent response will appear here.</p>}

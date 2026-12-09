@@ -2,7 +2,7 @@ const { app, BrowserWindow, ipcMain, session } = require("electron");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
 const dotenv = require("dotenv");
-const { getEndpointPolicy, isAllowedRendererUrl, parseEndpoint } = require("./security.cjs");
+const { getEndpointPolicy, isAllowedMicPermission, isAllowedRendererUrl, parseEndpoint } = require("./security.cjs");
 const { parseOpenAiSseLine } = require("./stream.cjs");
 
 dotenv.config({ path: path.join(process.cwd(), ".env.local"), quiet: true });
@@ -132,9 +132,13 @@ ipcMain.handle("omniroute:chat", async (event, prompt) => {
 });
 
 app.whenReady().then(() => {
-  session.defaultSession.setPermissionCheckHandler(() => false);
-  session.defaultSession.setPermissionRequestHandler((_webContents, _permission, callback) => {
-    callback(false);
+  session.defaultSession.setPermissionCheckHandler((_webContents, permission, _requestingOrigin, details) => {
+    const mediaTypes = details.mediaType && details.mediaType !== "unknown" ? [details.mediaType] : [];
+    return isAllowedMicPermission(permission, mediaTypes, details.requestingUrl, details.isMainFrame, rendererEntryUrl);
+  });
+  session.defaultSession.setPermissionRequestHandler((_webContents, permission, callback, details) => {
+    const mediaTypes = "mediaTypes" in details ? (details.mediaTypes ?? []) : [];
+    callback(isAllowedMicPermission(permission, mediaTypes, details.requestingUrl, details.isMainFrame, rendererEntryUrl));
   });
   createWindow();
   app.on("activate", () => {

@@ -48,4 +48,16 @@ function isAllowedRendererUrl(value, entryUrl) {
   }
 }
 
-module.exports = { getEndpointPolicy, isAllowedRendererUrl, isLoopbackEndpoint, parseEndpoint };
+function isAllowedMicPermission(permission, mediaTypes, requestingUrl, isMainFrame, entryUrl) {
+  if (permission !== "media" || !isMainFrame) return false;
+  if (!mediaTypes.includes("audio") || mediaTypes.includes("video")) return false;
+  return typeof requestingUrl === "string" && isAllowedRendererUrl(requestingUrl, entryUrl);
+}
+
+module.exports = {
+  getEndpointPolicy,
+  isAllowedMicPermission,
+  isAllowedRendererUrl,
+  isLoopbackEndpoint,
+  parseEndpoint,
+};
